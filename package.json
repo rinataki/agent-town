@@ -1,0 +1,30 @@
+{
+  "name": "agent-town",
+  "version": "0.1.0",
+  "description": "A brick-style pixel city where each git worktree (and Claude Code session) is a little citizen walking the sidewalks.",
+  "license": "MIT",
+  "bin": {
+    "agent-town": "bin/agent-town.js"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "public"
+  ],
+  "scripts": {
+    "start": "node bin/agent-town.js",
+    "demo": "node bin/agent-town.js --demo",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "keywords": [
+    "claude-code",
+    "git",
+    "worktree",
+    "visualization",
+    "pixel-art",
+    "cli"
+  ]
+}
