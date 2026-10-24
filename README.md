@@ -36,7 +36,7 @@ npx agent-town ~/code
 npx agent-town --demo        # fake data, safe for screenshots
 ```
 
-After the first run, the town opens instantly from what it saw last time and refreshes in place ("updating…"). On the very first run, a progress line shows what it's reading while a bus circles town and drops citizens off as their repos load.
+After the first run, the town opens instantly from what it saw last time and refreshes in place ("updating…"). On the very first run, a loading screen shows the bus driving a route past one building per repo, stopping as each repo loads and letting a couple of citizens off; then it fades into the town. Add `?intro` to the town's URL (or use View → Replay Loading Screen in the Mac app) to see it again.
 
 The page updates live: citizens arrive when you `git worktree add` and leave when you remove one.
 

@@ -152,6 +152,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
     }
 
     @objc func reload(_ sender: Any?) { if let p = port { open(p) } else { web.reload() } }
+    @objc func replayIntro(_ sender: Any?) { if let p = port, let u = URL(string: "http://127.0.0.1:\(p)/?intro") { web.load(URLRequest(url: u)) } }
     @objc func openInBrowser(_ sender: Any?) { if let p = port, let u = URL(string: "http://127.0.0.1:\(p)/") { NSWorkspace.shared.open(u) } }
 
     func buildMenu() {
@@ -176,6 +177,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         edit.addItem(item("Select All", #selector(NSText.selectAll(_:)), "a"))
         let view = NSMenu(title: "View")
         view.addItem(item("Reload", #selector(reload(_:)), "r"))
+        view.addItem(item("Replay Loading Screen", #selector(replayIntro(_:)), ""))
         view.addItem(item("Open in Browser", #selector(openInBrowser(_:)), "o", [.command, .shift]))
         let win = NSMenu(title: "Window")
         win.addItem(item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
