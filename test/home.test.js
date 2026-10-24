@@ -39,6 +39,26 @@ test("typed todos are appended, merged with todos.json, and can be checked off",
   assert.ok(H.readJson("todos.json")[0].doneAt);
 });
 
+test("parked tabs: normalize, save, move, archive", () => {
+  assert.strictEqual(H.addLink({ url: "javascript:alert(1)" }), null);
+  const l = H.addLink({ url: "example.com/read-later", note: "  why  ", neighborhood: "../../etc" });
+  assert.strictEqual(l.url, "https://example.com/read-later");
+  assert.strictEqual(l.note, "why");
+  assert.strictEqual(l.neighborhood, "general");
+  H.updateLink(l.id, { neighborhood: "my-app", icon: "javascript:x", title: "Read later" });
+  let saved = H.loadLinks().find((x) => x.id === l.id);
+  assert.deepStrictEqual([saved.neighborhood, saved.title, saved.icon], ["my-app", "Read later", undefined]);
+  H.updateLink(l.id, { archived: true });
+  saved = H.loadLinks().find((x) => x.id === l.id);
+  assert.ok(saved.archived && saved.archivedAt);
+});
+
+test("link titles and icons are parsed from the page head", () => {
+  const { parseHead } = require("../lib/linkmeta");
+  const m = parseHead('<head><title>A &amp; B</title><link rel="apple-touch-icon" href="/big.png"><link rel="icon" href="fav.ico"></head>', "https://ex.com/dir/page");
+  assert.deepStrictEqual(m, { title: "A & B", icon: "https://ex.com/dir/fav.ico" });
+});
+
 test("config merges defaults and saves patches", () => {
   H.saveConfig({ city: "tokyo", sources: { gh: false } });
   const c = H.loadConfig();
@@ -89,6 +109,15 @@ test("server: hooks light up a worktree, writes need the header, foreign hosts a
     assert.strictEqual(d.agents[0].status, "waiting");
     const add = await request(port, "POST", "/api/todo/add", { body: { title: "From the page", area: "toy" }, headers: { "X-Agent-Town": "1" } });
     assert.strictEqual(JSON.parse(add.body).ok, true);
+    H.saveConfig({ fetchLinkMeta: false });
+    const link = JSON.parse((await request(port, "POST", "/api/links", { body: { url: "https://example.com/x", note: "later" }, headers: { "X-Agent-Town": "1" } })).body).link;
+    assert.ok(link && link.id);
+    const patched = await request(port, "PATCH", `/api/links/${link.id}`, { body: { archived: true }, headers: { "X-Agent-Town": "1" } });
+    assert.strictEqual(JSON.parse(patched.body).link.archived, true);
+    assert.strictEqual((await request(port, "PATCH", `/api/links/${link.id}`, { body: { archived: false } })).status, 403);
+    d = JSON.parse((await request(port, "GET", "/data.json")).body);
+    assert.ok(d.links.every((l) => l.id !== link.id));
+    assert.ok(d.linksEver >= 1);
   } finally {
     server.close();
   }

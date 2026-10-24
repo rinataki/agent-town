@@ -36,6 +36,15 @@ npx agent-town --demo        # fake data, safe for screenshots
 
 The page updates live: citizens arrive when you `git worktree add` and leave when you remove one.
 
+### Parked tabs
+
+Copy a link, click anywhere on the town, and press **⌘V** (Ctrl+V). Add an optional note ("why I saved this") and pick a neighborhood. The tab goes on that neighborhood's library shelf, or on the General library's.
+
+- Click a library, or use the side panel, to open a tab (new browser tab), move it, or press ✓ when you're done. That archives it and takes it out of town.
+- Drag a tab from the panel onto any neighborhood to move it there.
+- Shelves hold about 15. Past that, crates spill onto the sidewalk as a gentle nudge to clear some.
+- When you park a tab, the town fetches that page's title and icon once. Turn that off with `"fetchLinkMeta": false` in `~/.agent-town/config.json`, and it shows the hostname instead.
+
 ### Todos
 
 Each open todo is a construction site in its neighborhood. Overdue ones get a flashing cone. Mark one done and the site becomes a finished building. When a todo matches a worktree (same repo, or a similar branch name), that citizen walks over and helps build.
@@ -54,6 +63,7 @@ The quest board in the corner replaces a setup wizard. Each quest unlocks someth
 | Quest            | What it does                                       | Unlocks          |
 | ---------------- | -------------------------------------------------- | ---------------- |
 | Grow your town   | Add your repos                                     | Hot-air balloon  |
+| Clear your tabs  | Park 5 tabs in your town                           | A bookmobile     |
 | Break ground     | Add or connect todos                               | A crane          |
 | Wake the town    | Turn on live status hooks                          | Glowing lamps    |
 | Take it with you | Open the town on your phone over Tailscale         | A blimp          |
@@ -102,6 +112,7 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 | File          | What                                                   |
 | ------------- | ------------------------------------------------------ |
 | `config.json` | Repos to watch, city, enabled sources, allowed hosts   |
+| `links.json`  | Parked tabs: `[{id, url, title, note, neighborhood, savedAt, archived}]` |
 | `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
 | `TODO.md`     | Todos you typed, as a checklist                        |
 | `state.json`  | Quest progress                                         |
@@ -120,7 +131,7 @@ Everything stays on your machine.
 - The server listens on `127.0.0.1` only and refuses requests addressed to any other hostname, unless you add one yourself (for Tailscale).
 - Changes need a custom header, so other websites can't write to your town.
 - No analytics, no telemetry, no CDN: the page and its pixel font ship with the package.
-- The only network call is `gh pr list` to your own GitHub account, and only if you already use `gh`.
+- The only network calls are `gh pr list` to your own GitHub account (only if you already use `gh`), and one fetch of a tab's title and icon from that tab's own site when you park it (turn off with `fetchLinkMeta`). Icons are stored locally, so viewing the town loads nothing from other sites.
 - Claude Code transcripts are never opened. Agent Town only looks at file timestamps and folder names.
 
 ## Requirements

@@ -77,6 +77,16 @@ button.sm{font-size:11px;padding:3px 8px;border-radius:7px}
 .q input{font:inherit;font-size:11px;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:175px}
 .cand{display:flex;gap:6px;align-items:center;margin:4px 0}.cand span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .row .late{color:#e8590c}
+#park{position:fixed;inset:0;background:rgba(20,18,24,.35);display:none;place-items:center;z-index:10;padding:16px}
+#park form{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;width:380px;max-width:100%;box-shadow:0 20px 60px rgba(0,0,0,.25);display:grid;gap:8px}
+#park .px{font-size:12px}#pkUrl{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#park input,#park select{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 10px}
+#park .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}#park button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:99px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:11}
+.lrow .t{color:inherit;text-decoration:none}.lrow .t:hover{text-decoration:underline}.lrow .note{color:var(--muted)}
+.fav{width:14px;height:14px;border-radius:3px;flex:none;object-fit:contain}
+button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;line-height:18px;color:var(--muted)}button.mini:hover{color:#2f9e44;border-color:#2f9e44}
+.libitems{max-height:240px;overflow:auto;margin:0 -6px}.lib-item{display:flex;align-items:center;gap:4px}.lib-item .row{flex:1;min-width:0}.lib-item select{font-size:11px;max-width:84px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
 #addTodo{display:flex;gap:6px;margin:14px 0 2px}
 #addTodo input,#addTodo select{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;min-width:0}
 #addTodo input{flex:1}#addTodo select{max-width:96px}#addTodo button{padding:6px 10px;font-size:12px}
@@ -97,6 +107,10 @@ button.sm{font-size:11px;padding:3px 8px;border-radius:7px}
   <div id="card"><button class="x" id="cx">×</button><div id="cardBody"></div></div>
   <div id="banner"></div>
   <div id="quests" class="min"><div id="qhead"></div><div id="qlist"></div></div>
+  <div id="park"><form autocomplete="off"><div class="px">PARK A TAB</div><div id="pkUrl"></div>
+    <input id="pkNote" maxlength="300" placeholder="Why I saved this (optional)"><select id="pkHood" title="Neighborhood"></select>
+    <div class="btns"><button type="button" id="pkCancel">Cancel</button><button class="primary">Park it</button></div></form></div>
+  <div id="toast"></div>
   <div id="privacy">🔒 Everything stays on your machine</div>
 </div>
 <aside>
@@ -517,7 +531,7 @@ function applyData(d){const list=d.agents||[];assignDistricts(list);DEMO=!!d.dem
     next.push(a);}
   for(const[id,a]of byId)if(!seen.has(id)){byId.delete(id);if(hover===a)hover=null;if(sel===a)select(null);}
   agents=next;const first=!loaded;loaded=true;applyExtras(d,first);buildPanel();updateSub();
-  if(sel&&sel.isSite){const s2=siteById.get(sel.id);select(s2||null,false);}else if(sel)select(sel,false);}
+  if(sel&&sel.isSite){const s2=siteById.get(sel.id);select(s2||null,false);}else if(sel&&sel.isLib){const L=libById.get(sel.id);select(L||null,false);}else if(sel)select(sel,false);}
 async function poll(force){if(document.hidden&&loaded&&force!==true)return;
   try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);applyData(await r.json());offline=false;}
   catch(e){offline=true;}updateSub();}
@@ -547,7 +561,8 @@ cars.forEach(c=>c.to=nbrs(...c.from)[0]);
 function updCar(c,dt){const A=[NX[c.from[0]]+c.ox,NX[c.from[1]]+c.oy],B=[NX[c.to[0]]+c.ox,NX[c.to[1]]+c.oy];const len=Math.hypot(B[0]-A[0],B[1]-A[1]);
   c.t+=dt*c.v/len;if(c.t>=1){c.t=0;const p=c.from;c.from=c.to;let n=nbrs(...c.from).filter(q=>q[0]!==p[0]||q[1]!==p[1]);c.to=n[Math.floor(Math.random()*n.length)];}
   c.x=A[0]+(B[0]-A[0])*c.t;c.y=A[1]+(B[1]-A[1])*c.t;c.ax=Math.abs(B[0]-A[0])>.01;}
-function drawCar(c){const w=c.ax?1:.55,d=c.ax?.55:1,x=c.x-w/2,y=c.y-d/2;box(x,y,0,w,d,.14,"#26262b");box(x,y,.14,w,d,.35,c.c);
+function drawCar(c){if(QUESTS.tabs&&c===cars[0]){const w=c.ax?1.1:.6,d=c.ax?.6:1.1,x=c.x-w/2,y=c.y-d/2;box(x,y,0,w,d,.14,"#26262b");box(x,y,.14,w,d,.62,"#2b8a3e");
+    for(let i=0;i<4;i++)box(x+.1+i*(w-.2)/4*(c.ax?1:0),y+.1+i*(d-.2)/4*(c.ax?0:1),.76,.14,.14,.1+i%2*.06,NEON[i]);return;}const w=c.ax?1:.55,d=c.ax?.55:1,x=c.x-w/2,y=c.y-d/2;box(x,y,0,w,d,.14,"#26262b");box(x,y,.14,w,d,.35,c.c);
   const cw=c.ax?.5:.45,cd=c.ax?.45:.5;box(c.x-cw/2,c.y-cd/2,.49,cw,cd,.3,"#bfe0f5");box(c.x-cw/2,c.y-cd/2,.79,cw,cd,.06,c.c);}
 const boat={y:4,dir:1};
 function drawBoat(){const x=THEME.boat.x,y=boat.y;box(x,y,0,.8,1.2,.3,"#f8f9fa");box(x+.15,y+.25,.3,.5,.6,.35,"#e03131");box(x+.25,y+.4,.65,.3,.3,.3,"#343a40");}
@@ -606,13 +621,13 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   if(follow){const[fx,fy]=iso(follow.x,follow.y,0);const tx=W/2-fx*cam.z,ty=H/2-(fy-20)*cam.z;cam.ox+=(tx-cam.ox)*Math.min(1,dt*4);cam.oy+=(ty-cam.oy)*Math.min(1,dt*4);}
   ctx=mctx;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=getComputedStyle(document.body).backgroundColor;ctx.fillRect(0,0,W,H);
   ctx.setTransform(DPR*cam.z,0,0,DPR*cam.z,DPR*cam.ox,DPR*cam.oy);ctx.imageSmoothingEnabled=true;
-  drawSky();ctx.drawImage(ground,-GOX,-GOY,GW,GH);
+  drawSky();ctx.drawImage(ground,-GOX,-GOY,GW,GH);drawDropHint();
   if(waterCells.length)for(let i=0;i<10;i++){const c=waterCells[Math.floor(hr(i,33)*waterCells.length)],x=c[0]+hr(i,31)*.5,y=c[1]+hr(i,32)*.8,a=(Math.sin(T*1.5+i)+1)/2;poly([[x,y],[x+.4,y],[x+.4,y+.06],[x,y+.06]],`rgba(255,255,255,${.15+a*.45})`);}
-  const objs=statics.slice();for(const st of sites)objs.push({k:st.cx+st.cy+1,draw:()=>drawSite(st)});agents.forEach(a=>objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)}));cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
+  const objs=statics.slice();for(const L of libs)objs.push({k:L.cx+L.cy+(L.items.length>CAP?1.6:1),draw:()=>drawLib(L)});for(const st of sites)objs.push({k:st.cx+st.cy+1,draw:()=>drawSite(st)});agents.forEach(a=>objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)}));cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
   if(THEME.boat)objs.push({k:THEME.boat.x+.4+boat.y,draw:drawBoat});objs.sort((p,q)=>p.k-q.k);for(const o of objs)o.draw();
   for(const p of smoke){const[sx,sy]=iso(p.x,p.y,p.z);const s=4+p.l*3;ctx.fillStyle=`rgba(200,200,205,${Math.max(0,.75-p.l*.19)})`;ctx.fillRect(sx-s/2,sy-s/2,s,s);}
   drawUnlocks();
-  if(showLabels)Object.keys(DIST).forEach(distLabel);
+  if(showLabels){Object.keys(DIST).forEach(distLabel);libLabels();}
   siteMarkers();agents.forEach(a=>bubble(a,T));
   if(showNames)agents.forEach(a=>{if(a!==sel&&a!==hover)nameTag(a);});
   if(hover&&hover!==sel)nameTag(hover);if(sel)nameTag(sel);
@@ -622,7 +637,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
 const toWorld=(mx,my)=>[(mx-cam.ox)/cam.z,(my-cam.oy)/cam.z];
 function pick(mx,my){const[wx,wy]=toWorld(mx,my);let best=null,bk=-1e9;
   for(const a of agents){const[sx,sy]=iso(a.x,a.y,0);if(Math.abs(wx-sx)<9&&wy<sy+4&&wy>sy-a.hop-30&&a.x+a.y>bk){best=a;bk=a.x+a.y;}}
-  if(best)return best;for(const st of sites){const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-30)return st;}return null;}
+  if(best)return best;for(const st of sites.concat(libs)){const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-(st.isLib?42:30))return st;}return null;}
 let drag=null;
 cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy,moved:false};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();
@@ -639,6 +654,7 @@ function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.clas
   if(!a){card.style.display="none";follow=null;return;}
   QB.classList.add("min");renderQuestHead();
   if(a.isSite)return selectSite(a,fly);
+  if(a.isLib)return selectLib(a,fly);
   const S=STAT[a.st],D=DIST[a.d];
   cardBody.innerHTML=`<span class="pill" style="color:${S.color}"><span class="dot" style="background:${S.color}"></span>${S.label}</span>
   <h2>${esc(a.title)}</h2><dl>
@@ -692,7 +708,7 @@ function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sit
     if(!d&&match)d=match.d;
     if(!d)d=SLOTS.filter(k=>LOTS[k]).sort((p,q)=>(LOTS[q].length-(taken[q]||0))-(LOTS[p].length-(taken[p]||0)))[0];
     const lots=LOTS[d]||[];taken[d]=taken[d]||0;
-    const used=new Set(placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy));
+    const used=new Set([...RESERVED,...placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy)]);
     let lot=lotOf[t.id]&&lots.some(l=>l[0]===lotOf[t.id][0]&&l[1]===lotOf[t.id][1])&&!used.has(lotOf[t.id].join(","))?lotOf[t.id]:lots.find(l=>!used.has(l.join(",")));
     if(!lot){OVERFLOW++;continue;}
     lotOf[t.id]=lot;taken[d]++;if(match&&!t.done)busy.add(match);
@@ -752,11 +768,102 @@ function drawUnlocks(){
     ctx.fillStyle="#868e96";ctx.beginPath();ctx.moveTo(a-22,b);ctx.lineTo(a-32,b-8);ctx.lineTo(a-30,b+7);ctx.closePath();ctx.fill();ctx.fillRect(a-6,b+8,12,4);
     ctx.fillStyle="#fff";ctx.font="700 7px Silkscreen";ctx.textAlign="center";ctx.fillText("ON THE GO",a+2,b+3);ctx.textAlign="left";}}
 
+// ---------- parked tabs: libraries ----------
+// Every neighborhood has a library whose shelves fill with the tabs you
+// park there. Past CAP, crates spill onto the sidewalk as a gentle nudge.
+const CAP=15;let LINKS=[],libs=[];const libById=new Map(),RESERVED=new Set();
+const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,"");}catch(e){return u;}};
+const linkTitle=l=>l.title||hostOf(l.url);
+const hoodSlot=n=>n&&n!=="general"&&slotOf[n]?slotOf[n]:null;
+function placeLibraries(){RESERVED.clear();const out=[];
+  const take=k=>{const lot=(LOTS[k]||[]).find(l=>!RESERVED.has(l.join(",")));if(lot)RESERVED.add(lot.join(","));return lot;};
+  for(const k of SLOTS){if(!DIST[k].name)continue;const lot=take(k);if(lot)out.push({key:k,d:k,lot});}
+  const g=take("d3")||take(SLOTS.find(k=>(LOTS[k]||[]).some(l=>!RESERVED.has(l.join(","))))||"d3");
+  if(g)out.push({key:"general",d:null,lot:g});
+  libs=out.map(L=>{const items=LINKS.filter(l=>L.key==="general"?!hoodSlot(l.neighborhood):hoodSlot(l.neighborhood)===L.d).sort((p,q)=>Date.parse(q.savedAt)-Date.parse(p.savedAt));
+    return{isLib:true,id:"lib-"+L.key,key:L.key,d:L.d,cx:L.lot[0],cy:L.lot[1],x:L.lot[0]+.5,y:L.lot[1]+.5,hop:0,drop:0,items,
+      title:`${items.length} tab${items.length===1?"":"s"} parked · ${L.key==="general"?"General":DIST[L.d].name}`};});
+  libById.clear();libs.forEach(L=>libById.set(L.id,L));}
+const libColor=L=>L.d?DIST[L.d].color:"#8d6e63";
+function drawLib(L){const x=L.cx,y=L.cy,c=libColor(L),wall="#efe4d0",n=L.items.length;
+  box(x+.08,y+.08,0,.84,.84,1.55,wall,false);door(x+.08,y+.08,.84,.84,"#8a6a4a");
+  // open shelf on the front face
+  poly(fq("R",x+.08,y+.08,.84,.84,.08,.22,.76,1.38),"#5b4636");
+  for(let r=0;r<3;r++){const v0=.3+r*.37;poly(fq("R",x+.08,y+.08,.84,.84,.08,v0-.05,.76,v0-.02),"#8a6a4a");
+    for(let i=0;i<5;i++){const idx=r*5+i;if(idx>=Math.min(n,CAP))break;const l=L.items[n-1-idx],h=hr(strHash(l.id),3);
+      const u0=.11+i*.13,u1=u0+.1;poly(fq("R",x+.08,y+.08,.84,.84,u0,v0,u1,v0+.24+h*.06),NEON[strHash(l.id)%NEON.length]);}}
+  gable(x+.08,y+.08,1.55,.84,.84,.6,c,wall);
+  box(x+.3,y+.92,1.1,.4,.04,.22,c);
+  // overflow crates spill out front
+  for(let k=0;k<Math.min(12,Math.max(0,n-CAP));k++){const col=k%4,row=Math.floor(k/4)%2,lay=Math.floor(k/8);
+    box(x+.96+row*.25,y+.06+col*.23,lay*.2,.2,.2,.2,["#c08a4b","#b07a3f","#d19a5a"][k%3],false);}}
+function libLabels(){for(const L of libs){if(!L.items.length)continue;const[sx,sy]=iso(L.x,L.y,2.6),s=`${L.items.length} tab${L.items.length===1?"":"s"} parked`;
+  ctx.font="700 8px Silkscreen";const w=ctx.measureText(s).width+12,over=L.items.length>CAP;
+  ctx.fillStyle=over?"#fff4e6":"rgba(255,255,255,.94)";ctx.strokeStyle=over?"#e8590c":libColor(L);ctx.lineWidth=1.1;rr(sx-w/2,sy-7,w,13,6.5);ctx.fill();ctx.stroke();
+  ctx.fillStyle="#2b2622";ctx.textAlign="center";ctx.fillText(s,sx,sy+3);ctx.textAlign="left";}}
+
+// ---------- parking a tab ----------
+const PK=document.getElementById("park"),pkNote=document.getElementById("pkNote"),pkHood=document.getElementById("pkHood");let pkUrl=null;
+const localOnly=()=>INFO.sample==="demo";
+function normUrl(raw){let s=String(raw||"").trim().split(/\s+/)[0]||"";if(!/^[a-z][a-z0-9+.-]*:/i.test(s)){if(!/^[\w-]+(\.[\w-]+)+(:\d+)?([/?#].*)?$/.test(s))return null;s="https://"+s;}
+  try{const u=new URL(s);return/^https?:$/.test(u.protocol)?u.href:null;}catch(e){return null;}}
+function hoodOptions(cur){const names=[...new Set(agents.map(a=>a.repo))].sort();
+  return`<option value="general">General</option>`+names.map(n=>`<option value="${esc(n)}"${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
+function openPark(url,hood){pkUrl=url;document.getElementById("pkUrl").textContent=url;pkNote.value="";pkHood.innerHTML=hoodOptions(hood||"general");
+  PK.style.display="grid";setTimeout(()=>pkNote.focus(),0);}
+function closePark(){PK.style.display="none";pkUrl=null;}
+document.getElementById("pkCancel").onclick=closePark;
+PK.onclick=e=>{if(e.target===PK)closePark();};
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&PK.style.display==="grid")closePark();});
+PK.querySelector("form").onsubmit=e=>{e.preventDefault();if(!pkUrl)return;const body={url:pkUrl,note:pkNote.value,neighborhood:pkHood.value};closePark();
+  if(localOnly()){LINKS.push({id:"local"+Date.now().toString(16),...body,title:null,savedAt:new Date().toISOString(),archived:false});refreshLinks();toast("Parked (demo only, not saved)");return;}
+  post("api/links",body).then(r=>{if(r.ok){toast("Tab parked");poll(true);}else toast("That doesn't look like a web link");}).catch(()=>toast("Couldn't reach the town server"));};
+document.addEventListener("paste",e=>{const t=e.target;if(t&&(t.closest&&t.closest("input,textarea,select,[contenteditable]")))return;
+  const d=e.clipboardData;if(!d)return;const raw=(d.getData("text/uri-list")||d.getData("text/plain")||"").split(/\r?\n/).find(s=>s&&!s.startsWith("#"));
+  const url=normUrl(raw);if(!url)return;e.preventDefault();openPark(url,sel&&!sel.isSite&&!sel.isLib?sel.repo:"general");});
+function patchLink(id,patch){const l=LINKS.find(x=>x.id===id);if(l)Object.assign(l,patch);
+  if(patch.archived)LINKS=LINKS.filter(x=>x.id!==id);refreshLinks();
+  if(!localOnly())fetch("api/links/"+encodeURIComponent(id),{method:"PATCH",headers:{"Content-Type":"application/json","X-Agent-Town":"1"},body:JSON.stringify(patch)}).then(()=>poll(true)).catch(()=>{});}
+function refreshLinks(){placeLibraries();applySites(TODOS);buildPanel();if(sel&&sel.isLib){const L=libById.get(sel.id);L?select(L,false):select(null);}}
+let toastT=null;function toast(s){const el=document.getElementById("toast");el.textContent=s;el.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>el.style.opacity=0,1800);}
+
+// Drag a parked tab (from the panel or a library card) onto any neighborhood.
+let dropSlot=undefined;
+function slotAt(mx,my){const[wx,wy]=toWorld(mx,my),a=wx/(TW/2),b=wy/(TH/2),x=(a+b)/2,y=(b-a)/2;if(x<0||y<0||x>=N||y>=N)return undefined;
+  const bi=Math.min(2,Math.floor(x/9)),bj=Math.min(2,Math.floor(y/9));return SLOTS.find(k=>DIST[k].name&&DIST[k].blocks.some(q=>q[0]===bi&&q[1]===bj))||null;}
+const hoodForSlot=k=>k&&DIST[k].repos.length===1?DIST[k].repos[0]:"general";
+document.addEventListener("dragstart",e=>{const r=e.target.closest&&e.target.closest("[data-link]");if(!r)return;e.dataTransfer.setData("application/x-agent-town-link",r.dataset.link);e.dataTransfer.effectAllowed="move";});
+cv.addEventListener("dragover",e=>{if(![...e.dataTransfer.types].includes("application/x-agent-town-link"))return;e.preventDefault();const r=cv.getBoundingClientRect();dropSlot=slotAt(e.clientX-r.left,e.clientY-r.top);});
+cv.addEventListener("dragleave",()=>{dropSlot=undefined;});
+cv.addEventListener("drop",e=>{const id=e.dataTransfer.getData("application/x-agent-town-link");const r=cv.getBoundingClientRect(),k=slotAt(e.clientX-r.left,e.clientY-r.top);dropSlot=undefined;
+  if(!id||k===undefined)return;e.preventDefault();const hood=hoodForSlot(k);patchLink(id,{neighborhood:hood});toast(`Moved to ${hood==="general"?"General":hood}`);});
+function drawDropHint(){if(dropSlot===undefined)return;const blocks=dropSlot?DIST[dropSlot].blocks:[];ctx.globalAlpha=.25+.1*Math.sin(T*6);
+  for(const[bi,bj]of blocks){const x0=BANDS[bi]+2,y0=BANDS[bj]+2;poly([[x0,y0],[x0+7,y0],[x0+7,y0+7],[x0,y0+7]],DIST[dropSlot].color);}ctx.globalAlpha=1;}
+
+function linkRow(l,showHood){const k=hoodSlot(l.neighborhood),col=k?DIST[k].color:"#8d6e63",ic=l.icon?`<img class="fav" src="${esc(l.icon)}" alt="">`:`<span class="fav dot" style="background:${col}"></span>`;
+  return`<div class="row lrow" draggable="true" data-link="${esc(l.id)}" title="${esc(l.note||l.url)}">${ic}<a class="t" href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(linkTitle(l))}${l.note?`<span class="note"> · ${esc(l.note)}</span>`:""}</a>
+    ${showHood?`<span class="s">${esc(l.neighborhood==="general"||!k?"general":l.neighborhood)}</span>`:""}<button class="mini" data-done="${esc(l.id)}" title="Done: archive and remove from town">✓</button></div>`;}
+function linksHtml(){const n=LINKS.length;let h=`<h3><span class="dot" style="background:#8d6e63"></span>Parked tabs <span style="color:var(--muted);font-weight:400">${n}</span></h3>`;
+  if(!n)return h+`<p class="hint">Copy a link and press <b>⌘V</b> anywhere on this page to park it. It goes on a library shelf until you're done with it.</p>`;
+  const list=LINKS.slice().sort((p,q)=>Date.parse(q.savedAt)-Date.parse(p.savedAt));
+  h+=list.slice(0,25).map(l=>linkRow(l,true)).join("");
+  if(n>25)h+=`<p class="hint">${n-25} more on the library shelves. Click a library to see them.</p>`;
+  return h+`<p class="hint">⌘V to park more · drag one onto a neighborhood to move it · ✓ when you're done</p>`;}
+function selectLib(L,fly){const name=L.key==="general"?"General":DIST[L.d].name,col=libColor(L);
+  cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>Library</span><h2>${esc(name)}</h2>
+  <p class="hint" style="margin:-4px 0 8px">${L.items.length} tab${L.items.length===1?"":"s"} parked${L.items.length>CAP?` · ${L.items.length-CAP} spilling onto the sidewalk, time to clear a few?`:""}</p>
+  <div class="libitems">${L.items.map(l=>`<div class="lib-item">${linkRow(l,false)}<select class="mv" data-mv="${esc(l.id)}" title="Move to">${hoodOptions(l.neighborhood)}</select></div>`).join("")||`<p class="hint">Empty shelves. Press ⌘V to park a tab here.</p>`}</div>`;
+  card.style.display="block";if(fly)follow=L;}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-done]");if(!b)return;e.preventDefault();e.stopPropagation();patchLink(b.dataset.done,{archived:true});toast("Done. Removed from town");},true);
+document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closest("[data-mv]");if(s)patchLink(s.dataset.mv,{neighborhood:s.value});});
+
 // ---------- quest board ----------
 const QB=document.getElementById("quests");let openQ=null,qKey="";
 const QUEST_DEFS=[
  {k:"grow",t:"Grow your town",s:"Add the repos you work in.",u:"a hot-air balloon",open:loadCands,
   body:()=>`<div id="cands" class="hint">Looking in your usual code folders…</div><div class="hint">Or run <code>agent-town config add ~/code/my-app</code></div>`},
+ {k:"tabs",t:"📚 Clear your tabs",s:"Park 5 tabs in your town.",u:"a bookmobile on the streets",
+  body:()=>`Copy a link, click anywhere on this page and press <b>⌘V</b> (Ctrl+V). Add a note about why you saved it and pick a neighborhood. It goes on that library's shelf; ✓ archives it when you're done.<br><span class="hint">${Math.min(5,INFO.linksEver||0)}/5 parked so far.</span>`},
  {k:"ground",t:"Break ground",s:"Connect your todos. Each becomes a construction site.",u:"a crane on the skyline",
   body:()=>`Type one into <b>Add a todo</b> in the side panel, or tell Claude <code>/agent-town:town add Fix login @my-app</code>. They're saved in <code>${esc(INFO.todosFile||"TODO.md")}</code>, a plain checklist you can edit anywhere.<br><br>Keep todos in Notion, Linear or Things? Run <code>/agent-town:setup</code> and Claude imports them.<br><br><button class="sm" id="starter">Create a starter list</button>`},
  {k:"wake",t:"Wake the town",s:"Light citizens up live as Claude works.",u:"glowing street lamps",
@@ -767,7 +874,7 @@ const QUEST_DEFS=[
   body:()=>`Start the town quietly when you log in:<pre>agent-town autostart on</pre>Optional: refresh todos every weekday at 8 with Claude Code (add with <code>crontab -e</code>):<pre>0 8 * * 1-5 claude -p "/agent-town:town refresh"</pre>`},
 ];
 function renderQuestHead(){const n=QUEST_DEFS.filter(x=>QUESTS[x.k]).length;
-  document.getElementById("qhead").innerHTML=`QUESTS <span>${n}/5</span><span class="bar"><i style="width:${n*20}%"></i></span><span>${QB.classList.contains("min")?"▴":"▾"}</span>`;}
+  document.getElementById("qhead").innerHTML=`QUESTS <span>${n}/${QUEST_DEFS.length}</span><span class="bar"><i style="width:${n/QUEST_DEFS.length*100}%"></i></span><span>${QB.classList.contains("min")?"▴":"▾"}</span>`;}
 function renderQuests(){const key=JSON.stringify(QUESTS)+"|"+openQ+"|"+(INFO.todosFile||"");renderQuestHead();if(key===qKey)return;qKey=key;
   const next=QUEST_DEFS.find(x=>!QUESTS[x.k]);
   document.getElementById("qlist").innerHTML=QUEST_DEFS.map(x=>{const done=!!QUESTS[x.k];
@@ -825,7 +932,7 @@ function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
   if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
   if(first&&(!QUEST_DEFS.every(x=>QUESTS[x.k]))&&d.sample!=="demo"&&innerWidth>760)QB.classList.remove("min");
-  applySites(d.todos);renderBanner(d);renderQuests();}
+  LINKS=d.links||[];INFO.linksEver=d.linksEver||LINKS.length;placeLibraries();applySites(d.todos);renderBanner(d);renderQuests();}
 
 // ---------- side panel ----------
 function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);
@@ -836,11 +943,11 @@ function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);
     for(const a of list){const S=STAT[a.st],t=D.repos.length>1?`${a.repo} / ${a.title}`:a.title;
       h+=`<div class="row${a===sel?" sel":""}" data-id="${esc(a.id)}"><span class="dot" style="background:${S.color}" title="${S.label}"></span><span class="t">${esc(t)}</span><span class="s">${ago(a.last)}</span></div>`;}}
   if(loaded&&!agents.length)h=`<p class="hint">No worktrees yet. Next: run <code>npx agent-town</code> inside a repo, or open <b>Grow your town</b> in Quests.</p>`;
-  h=hintsHtml()+todosHtml()+(agents.length?`<div class="px" style="font-size:11px;color:var(--muted);margin-top:20px">NEIGHBORHOODS</div>`:"")+h;
-  const L=document.getElementById("list");L.innerHTML=h;L.onclick=e=>{const r=e.target.closest(".row");if(!r)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);else select(byId.get(r.dataset.id),true);};
+  h=hintsHtml()+linksHtml()+todosHtml()+(agents.length?`<div class="px" style="font-size:11px;color:var(--muted);margin-top:20px">NEIGHBORHOODS</div>`:"")+h;
+  const L=document.getElementById("list");L.innerHTML=h;L.onclick=e=>{const r=e.target.closest(".row");if(!r||r.dataset.link)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);else select(byId.get(r.dataset.id),true);};
 }
 function setCity(k){if(!CITIES[k])k="sf";THEME=CITIES[k];GROUND=THEME.ground;statics.length=0;THEME.build();LAMPS.length=0;lamps();buildGround();smoke.length=0;
-  computeLots();applySites(TODOS);
+  computeLots();placeLibraries();applySites(TODOS);
   if(THEME.boat)boat.y=(THEME.boat.y0+THEME.boat.y1)/2;cars.forEach((c,i)=>c.c=THEME.cars[i%THEME.cars.length]);
   document.querySelectorAll("#cities button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
   updateSub();try{localStorage.setItem("agentTownCity",k);}catch(e){}}
