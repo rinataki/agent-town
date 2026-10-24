@@ -36,6 +36,8 @@ npx agent-town ~/code
 npx agent-town --demo        # fake data, safe for screenshots
 ```
 
+After the first run, the town opens instantly from what it saw last time and refreshes in place ("updating…"). On the very first run, a progress line shows what it's reading while a bus circles town and drops citizens off as their repos load.
+
 The page updates live: citizens arrive when you `git worktree add` and leave when you remove one.
 
 ### Its own window
@@ -127,6 +129,7 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 | `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
 | `TODO.md`     | Todos you typed, as a checklist                        |
 | `state.json`  | Quest progress                                         |
+| `snapshot.json` | Last worktree state, for instant startup             |
 
 ## Where the data comes from
 
