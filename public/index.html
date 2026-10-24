@@ -82,6 +82,7 @@ button.sm{font-size:11px;padding:3px 8px;border-radius:7px}
 #park .px{font-size:12px}#pkUrl{font-size:12px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #park input,#park select{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:8px 10px}
 #park .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}#park button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#closed{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;text-align:center;z-index:12;padding:16px}#closed p{color:var(--muted);margin:8px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:7px 14px;border-radius:99px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:11}
 .lrow .t{color:inherit;text-decoration:none}.lrow .t:hover{text-decoration:underline}.lrow .note{color:var(--muted)}
 .fav{width:14px;height:14px;border-radius:3px;flex:none;object-fit:contain}
@@ -103,6 +104,7 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
     <button id="bLabels" class="on">Labels</button>
     <button id="bNames">Names</button>
     <button id="bFit">Recenter</button>
+    <button id="bClose" title="Stop the town server. Your data is saved.">Close town</button>
   </div>
   <div id="card"><button class="x" id="cx">×</button><div id="cardBody"></div></div>
   <div id="banner"></div>
@@ -111,6 +113,7 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
     <input id="pkNote" maxlength="300" placeholder="Why I saved this (optional)"><select id="pkHood" title="Neighborhood"></select>
     <div class="btns"><button type="button" id="pkCancel">Cancel</button><button class="primary">Park it</button></div></form></div>
   <div id="toast"></div>
+  <div id="closed"><div><div class="px" style="font-size:14px">TOWN CLOSED</div><p>Your tabs, todos and settings are saved in <code>~/.agent-town</code>.</p><p>Open it again any time with <code>agent-town</code>.</p><p class="hint">You can close this browser tab.</p></div></div>
   <div id="privacy">🔒 Everything stays on your machine</div>
 </div>
 <aside>
@@ -536,7 +539,7 @@ async function poll(force){if(document.hidden&&loaded&&force!==true)return;
   try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);applyData(await r.json());offline=false;}
   catch(e){offline=true;}updateSub();}
 function updateSub(){const n=agents.length;let s=loaded?`${n} worktree${n===1?"":"s"} living in ${THEME.name}`:"Loading worktrees…";
-  if(loaded&&!n)s="No worktrees found yet";if(DEMO)s+=" · demo data";if(offline)s+=" · server offline, retrying";
+  if(loaded&&!n)s="No worktrees found yet";if(DEMO)s+=" · demo data";if(offline)s+=closing?" · closed":" · town is closed. Run agent-town to open it";
   document.getElementById("sub").textContent=s;}
 function nbrs(i,j){const n=[];if(i>0)n.push([i-1,j]);if(i<3)n.push([i+1,j]);if(j>0)n.push([i,j-1]);if(j<3)n.push([i,j+1]);return n;}
 function pickNext(a,at,prev){let c=nbrs(at[0],at[1]);if(prev&&c.length>1)c=c.filter(n=>n[0]!==prev[0]||n[1]!==prev[1]);
@@ -867,6 +870,9 @@ function selectLib(L,fly){const name=L.key==="general"?"General":DIST[L.d].name,
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-done]");if(!b)return;e.preventDefault();e.stopPropagation();patchLink(b.dataset.done,{archived:true});toast("Done. Removed from town");},true);
 document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closest("[data-mv]");if(s)patchLink(s.dataset.mv,{neighborhood:s.value});});
 
+let closing=false;
+document.getElementById("bClose").onclick=()=>{if(!confirm("Close the town? It stops running until you open it again. Nothing is lost."))return;
+  closing=true;post("api/shutdown",{}).catch(()=>{}).finally(()=>{document.getElementById("closed").style.display="grid";});};
 // ---------- quest board ----------
 const QB=document.getElementById("quests");let openQ=null,qKey="";
 const QUEST_DEFS=[

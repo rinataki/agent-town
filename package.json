@@ -12,9 +12,10 @@
     "public"
   ],
   "scripts": {
-    "start": "node bin/agent-town.js",
+    "start": "node bin/agent-town.js --foreground",
     "demo": "node bin/agent-town.js --demo",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "stop": "node bin/agent-town.js stop"
   },
   "engines": {
     "node": ">=18"

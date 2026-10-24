@@ -14,7 +14,8 @@ const HELP = `agent-town ${pkg.version}
 A brick-style pixel city where each git worktree is a citizen.
 
 Usage
-  agent-town [dir ...] [options]     open the town (reuses a running one)
+  agent-town [dir ...] [options]     open the town; it keeps running in the background
+  agent-town stop                    close the town
   agent-town scan [--json]           list watched repos and repos found in common code folders
   agent-town config                  print your config
   agent-town config add <dir ...>    watch more repos (or folders of repos)
@@ -35,6 +36,7 @@ Options
   --demo      Show fake sample data (good for screenshots)
   --port <n>  Port to listen on (default 4747, tries the next free one)
   --no-open   Don't open the browser
+  --foreground  Keep the server attached to this terminal (Ctrl+C stops it)
   -h, --help  Show this help
   -v, --version
 
@@ -50,25 +52,46 @@ function openBrowser(url) {
   try { spawn(cmd, args, { stdio: "ignore", detached: true }).on("error", () => {}).unref(); } catch {}
 }
 
-// Is a town already running? Resolves to its port or null.
-function runningPort() {
+// Is a town already running? Resolves to { port, pid } or null.
+function running() {
   const s = H.readJson("server.json", null);
   if (!s || !s.port) return Promise.resolve(null);
   return new Promise((resolve) => {
     const req = http.get({ host: "127.0.0.1", port: s.port, path: "/api/ping", timeout: 800 }, (res) => {
-      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => { try { resolve(JSON.parse(b).app === "agent-town" ? s.port : null); } catch { resolve(null); } });
+      let b = ""; res.on("data", (c) => (b += c)); res.on("end", () => { try { const j = JSON.parse(b); resolve(j.app === "agent-town" ? { port: s.port, pid: j.pid } : null); } catch { resolve(null); } });
     });
     req.on("error", () => resolve(null));
     req.on("timeout", () => { req.destroy(); resolve(null); });
   });
 }
+const runningPort = async () => { const r = await running(); return r && r.port; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// Start a copy of this command detached from the terminal, wait until it
+// answers, then return. Its output goes to ~/.agent-town/server.log.
+async function startInBackground(argv) {
+  H.ensureHome();
+  const log = H.file("server.log");
+  try { if (fs.statSync(log).size > 1e6) fs.truncateSync(log, 0); } catch {}
+  const fd = fs.openSync(log, "a");
+  const child = spawn(process.execPath, [__filename, ...argv, "--foreground", "--no-open"], { detached: true, stdio: ["ignore", fd, fd], cwd: process.cwd(), windowsHide: true });
+  child.unref();
+  for (let i = 0; i < 75; i++) {
+    await sleep(200);
+    const p = await runningPort();
+    if (p) return p;
+    if (child.exitCode !== null) break;
+  }
+  die(`Agent Town didn't start. See ${log}`, 1);
+}
 
 async function serve(argv) {
-  const o = { dirs: [], demo: false, port: 4747, open: true, portSet: false };
+  const o = { dirs: [], demo: false, port: 4747, open: true, portSet: false, foreground: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--demo") o.demo = true;
     else if (a === "--no-open") o.open = false;
+    else if (a === "--foreground") o.foreground = true;
     else if (a === "--port" || a === "-p") { o.port = Number(argv[++i]); o.portSet = true; }
     else if (a.startsWith("--port=")) { o.port = Number(a.slice(7)); o.portSet = true; }
     else if (a.startsWith("-")) die(`Unknown option ${a}\n\n${HELP}`);
@@ -76,11 +99,18 @@ async function serve(argv) {
   }
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) die("--port must be 1-65535");
 
-  if (!o.demo && !o.dirs.length && !o.portSet) {
+  if (!o.demo) {
     const p = await runningPort();
     if (p) {
       const url = `http://127.0.0.1:${p}/`;
-      console.log(`Agent Town is already running at ${url}`);
+      console.log(`Agent Town is already running at ${url}${o.dirs.length ? "\nTo watch different repos, run `agent-town stop` first." : ""}`);
+      if (o.open) openBrowser(url);
+      return;
+    }
+    if (!o.foreground) {
+      const port = await startInBackground(argv.filter((a) => a !== "--no-open"));
+      const url = `http://127.0.0.1:${port}/`;
+      console.log(`Agent Town is open at ${url}\nIt keeps running in the background. Close it with \`agent-town stop\` or the Close button on the page.`);
       if (o.open) openBrowser(url);
       return;
     }
@@ -95,8 +125,10 @@ async function serve(argv) {
     const cleanup = () => { try { if ((H.readJson("server.json", {}) || {}).pid === process.pid) fs.unlinkSync(H.file("server.json")); } catch {} process.exit(0); };
     process.on("SIGINT", cleanup);
     process.on("SIGTERM", cleanup);
+    town.shutdown = () => { server.close(); setTimeout(cleanup, 100); };
     H.watchHome(() => town.invalidate());
   }
+  if (o.demo) town.shutdown = () => process.exit(0);
   console.log(`Agent Town${o.demo ? " (demo)" : ""} is open at ${url}\nEverything stays on your machine. Press Ctrl+C to stop.`);
   if (o.open) openBrowser(url);
   if (!o.demo) {
@@ -104,6 +136,14 @@ async function serve(argv) {
       console.log(r.length ? `Watching ${r.length} repo${r.length > 1 ? "s" : ""}:\n${r.map((x) => "  " + x).join("\n")}` : "No repos found yet, so the town shows sample data. Run inside a repo or `agent-town config add <dir>`.");
     }).catch(() => {});
   }
+}
+
+async function stop() {
+  const r = await running();
+  if (!r) { try { fs.unlinkSync(H.file("server.json")); } catch {} console.log("Agent Town isn't running."); return; }
+  try { process.kill(r.pid, "SIGTERM"); } catch { die(`Couldn't stop process ${r.pid}.`, 1); }
+  for (let i = 0; i < 25 && (await runningPort()); i++) await sleep(200);
+  console.log("Agent Town closed. Your tabs, todos and settings are saved; run `agent-town` to open it again.");
 }
 
 async function scan(argv) {
@@ -185,7 +225,7 @@ function autostart(argv) {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>dev.agent-town</string>
-  <key>ProgramArguments</key><array><string>${node}</string><string>${bin}</string><string>--no-open</string></array>
+  <key>ProgramArguments</key><array><string>${node}</string><string>${bin}</string><string>--foreground</string><string>--no-open</string></array>
   <key>RunAtLoad</key><true/>
   <key>WorkingDirectory</key><string>${os.homedir()}</string>
   <key>StandardOutPath</key><string>${H.file("server.log")}</string>
@@ -195,10 +235,10 @@ function autostart(argv) {
     after = (on) => spawn("launchctl", on ? ["load", "-w", file] : ["unload", "-w", file], { stdio: "ignore" }).on("error", () => {});
   } else if (process.platform === "win32") {
     file = path.join(process.env.APPDATA || path.join(os.homedir(), "AppData", "Roaming"), "Microsoft", "Windows", "Start Menu", "Programs", "Startup", "agent-town.cmd");
-    body = `@echo off\r\nstart "" /min "${node}" "${bin}" --no-open\r\n`;
+    body = `@echo off\r\nstart "" /min "${node}" "${bin}" --foreground --no-open\r\n`;
   } else {
     file = path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(), ".config"), "autostart", "agent-town.desktop");
-    body = `[Desktop Entry]\nType=Application\nName=Agent Town\nExec="${node}" "${bin}" --no-open\nX-GNOME-Autostart-enabled=true\n`;
+    body = `[Desktop Entry]\nType=Application\nName=Agent Town\nExec="${node}" "${bin}" --foreground --no-open\nX-GNOME-Autostart-enabled=true\n`;
   }
   if (sub === "on") {
     if (/[\\/]_npx[\\/]/.test(bin)) console.log("Note: this copy runs from the npx cache, which can be cleared. For autostart, install it with `npm i -g agent-town` or use the plugin's copy.");
@@ -219,7 +259,7 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("-h") || argv.includes("--help")) { console.log(HELP); return; }
   if (argv.includes("-v") || argv.includes("--version")) { console.log(pkg.version); return; }
-  const cmds = { scan, config, todos, hooks, autostart };
+  const cmds = { stop, scan, config, todos, hooks, autostart };
   if (cmds[argv[0]]) return cmds[argv[0]](argv.slice(1));
   return serve(argv);
 }

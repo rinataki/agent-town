@@ -24,6 +24,8 @@ Switch the skyline between San Francisco, New York, Los Angeles and Tokyo with t
 npx agent-town
 ```
 
+The town runs in the background, so you get your terminal back right away and can close it. Close the town with `agent-town stop` or the **Close town** button on the page. Your data is kept either way. Use `--foreground` to keep it attached to the terminal instead.
+
 The first run needs no setup. Agent Town looks at the current repo and the repos you've used Claude Code in over the last three weeks, then opens a local page. If it finds nothing, you get a sample town, clearly labelled, and the quest board tells you the next step.
 
 Watch specific repos, or a folder full of them:
@@ -72,7 +74,8 @@ The quest board in the corner replaces a setup wizard. Each quest unlocks someth
 ### Commands
 
 ```text
-agent-town [dir ...]             open the town (reuses a running one)
+agent-town [dir ...]             open the town (starts it in the background if needed)
+agent-town stop                  close the town
 agent-town scan                  repos being watched, and others found in ~/code, ~/Developer, ...
 agent-town config add <dir ...>  watch more repos
 agent-town config set city tokyo
