@@ -1,0 +1,71 @@
+{
+  "description": "Opt-in live status for Agent Town. Does nothing until you run `agent-town hooks on`; then reports only the event name and folder to 127.0.0.1.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f \"${AGENT_TOWN_HOME:-$HOME/.agent-town}/hooks-enabled\" && node \"${CLAUDE_PLUGIN_ROOT}/hooks/notify.js\" || true",
+            "timeout": 3
+          }
+        ]
+      }
+    ]
+  }
+}

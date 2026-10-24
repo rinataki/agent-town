@@ -1,3 +1,8 @@
 node_modules/
 *.tgz
 .DS_Store
+# personal data belongs in ~/.agent-town, never here
+.agent-town/
+todos.json
+server.json
+state.json

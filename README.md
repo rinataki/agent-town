@@ -1,89 +1,142 @@
 # Agent Town
 
-A tiny brick-style pixel city where every git worktree, and every Claude Code session working in one, is a little citizen walking the sidewalks.
+A tiny brick-style pixel city where every git worktree, and every Claude Code session working in one, is a little citizen walking the sidewalks. Your todos are construction sites that turn into buildings when you finish them.
 
 <!-- TODO: replace with a GIF or screenshot. `npx agent-town --demo` gives you fake data that's safe to capture. -->
 ![Agent Town screenshot](docs/screenshot.png)
 
 Each repo gets its own neighborhood. Citizens wear their district's color and show what they're up to in a speech bubble:
 
-| Bubble | Status   | Meaning                                                   |
-| ------ | -------- | --------------------------------------------------------- |
-| ⚡      | Working  | Claude Code wrote to this worktree's session in the last 2 minutes |
-| PR     | PR open  | The branch has an open pull request                       |
-| ✓      | Shipped  | The branch's pull request was merged                      |
-| …      | Idle     | Activity in the last 3 days                               |
-| z      | Snoozing | Nothing for 3+ days                                       |
+| Bubble | Status    | Meaning                                                     |
+| ------ | --------- | ----------------------------------------------------------- |
+| ?      | Needs you | Claude Code is waiting for your input (live hooks)          |
+| ⚡      | Working   | Claude Code is working in this worktree right now           |
+| PR     | PR open   | The branch has an open pull request                         |
+| ✓      | Shipped   | The branch's pull request was merged                        |
+| …      | Idle      | Activity in the last 3 days                                 |
+| z      | Snoozing  | Nothing for 3+ days                                         |
 
 Switch the skyline between San Francisco, New York, Los Angeles and Tokyo with the toggle in the top right.
 
 ## Usage
 
-Run it inside any git repo:
-
 ```bash
 npx agent-town
 ```
 
-A local page opens in your browser. It checks for changes every 12 seconds, so citizens show up when you `git worktree add` and leave when you remove a worktree.
+The first run needs no setup. Agent Town looks at the current repo and the repos you've used Claude Code in over the last three weeks, then opens a local page. If it finds nothing, you get a sample town, clearly labelled, and the quest board tells you the next step.
 
-Watch several repos at once, or point it at a folder full of repos:
+Watch specific repos, or a folder full of them:
 
 ```bash
 npx agent-town ~/code/api ~/code/web
 npx agent-town ~/code
+npx agent-town --demo        # fake data, safe for screenshots
 ```
 
-To try it without your own data (handy for screenshots):
+The page updates live: citizens arrive when you `git worktree add` and leave when you remove one.
+
+### Todos
+
+Each open todo is a construction site in its neighborhood. Overdue ones get a flashing cone. Mark one done and the site becomes a finished building. When a todo matches a worktree (same repo, or a similar branch name), that citizen walks over and helps build.
+
+Add todos however you like:
+
+- Type into **Add a todo** in the side panel.
+- `agent-town todos add Fix login @my-app due:2026-11-01`
+- Edit `~/.agent-town/TODO.md` in any editor. It's a plain checklist (`- [ ] item @repo due:YYYY-MM-DD`).
+- Import from Notion, Linear, Things and more with the Claude Code plugin (below).
+
+### Quests
+
+The quest board in the corner replaces a setup wizard. Each quest unlocks something in town:
+
+| Quest            | What it does                                       | Unlocks          |
+| ---------------- | -------------------------------------------------- | ---------------- |
+| Grow your town   | Add your repos                                     | Hot-air balloon  |
+| Break ground     | Add or connect todos                               | A crane          |
+| Wake the town    | Turn on live status hooks                          | Glowing lamps    |
+| Take it with you | Open the town on your phone over Tailscale         | A blimp          |
+| Morning routine  | Start at login, optional daily todo refresh        | Sunrise          |
+
+### Commands
+
+```text
+agent-town [dir ...]             open the town (reuses a running one)
+agent-town scan                  repos being watched, and others found in ~/code, ~/Developer, ...
+agent-town config add <dir ...>  watch more repos
+agent-town config set city tokyo
+agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
+agent-town todos import <file>   replace todos from one source with a JSON array
+agent-town hooks on|off          live status from Claude Code (needs the plugin)
+agent-town autostart on|off      start quietly at login (macOS, Linux, Windows)
+```
+
+| Flag         | Default | Description                                    |
+| ------------ | ------- | ---------------------------------------------- |
+| `--demo`     | off     | Use fake sample data                           |
+| `--port <n>` | `4747`  | Port to listen on; tries the next one if taken |
+| `--no-open`  | off     | Don't open a browser tab                       |
+
+Up to six repos each get their own district, with the biggest repo getting the biggest one. With more than six, the five biggest keep their districts and the rest share the last one. At most 120 worktrees are drawn (busiest first); change it with `agent-town config set maxWorktrees 200`.
+
+## Claude Code plugin
+
+This repo is also a Claude Code plugin marketplace:
 
 ```bash
-npx agent-town --demo
+claude plugin marketplace add <path to this repo>
+claude plugin install agent-town@agent-town
 ```
 
-### Options
+You get:
 
-| Flag         | Default | Description                                      |
-| ------------ | ------- | ------------------------------------------------ |
-| `--demo`     | off     | Use fake sample data                             |
-| `--port <n>` | `4747`  | Port to listen on; tries the next one if taken   |
-| `--no-open`  | off     | Don't open a browser tab                         |
+- `/agent-town:setup`: picks repos, connects your todos (typed, a file, or Notion, Linear, Things through your connectors), and offers live hooks.
+- `/agent-town:town`: opens the town. `/agent-town:town add <todo>` adds a todo. `/agent-town:town refresh` re-imports from your todo source.
+- **Live hooks (opt-in):** small hooks on session start, prompt submit, tool use, notifications and stop. They do nothing until you run `agent-town hooks on` (setup explains and asks first). When on, each one sends only the event name and folder path to `127.0.0.1`. Turn them off with `agent-town hooks off`.
 
-Up to six repos each get their own district, with the biggest repo getting the biggest one. With more than six, the five biggest keep their districts and the rest share the last one.
+## Your data
+
+Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in the package:
+
+| File          | What                                                   |
+| ------------- | ------------------------------------------------------ |
+| `config.json` | Repos to watch, city, enabled sources, allowed hosts   |
+| `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
+| `TODO.md`     | Todos you typed, as a checklist                        |
+| `state.json`  | Quest progress                                         |
 
 ## Where the data comes from
 
-- **Worktrees:** `git worktree list --porcelain` for each repo. Branch names become citizen names.
-- **Last activity:** the newest of the worktree's last commit time and its latest Claude Code activity.
-- **Pull requests (optional):** if the [GitHub CLI](https://cli.github.com) is installed and signed in, `gh pr list` finds the PR for each branch. Without `gh`, everything else still works.
-- **Claude Code activity (optional):** Claude Code keeps session transcripts in `~/.claude/projects/<folder named after the worktree path>/*.jsonl`. Agent Town only reads the files' modification times, never their contents. Set `CLAUDE_CONFIG_DIR` if your Claude config lives somewhere else.
+- **Worktrees:** `git worktree list --porcelain`. Branch names become citizen names.
+- **Last activity:** the newest of the last commit time and the latest Claude Code activity.
+- **Pull requests (optional):** if the [GitHub CLI](https://cli.github.com) is signed in, `gh pr list` finds each branch's PR. Without it you just don't get PR bubbles, and the panel says how to turn them on.
+- **Claude Code activity (optional):** modification times of the session files in `~/.claude/projects/`, plus live hook events if you turned them on. Set `CLAUDE_CONFIG_DIR` if your Claude config lives somewhere else.
 
 ## Privacy
 
 Everything stays on your machine.
 
-- The server listens on `127.0.0.1` only and refuses requests addressed to any other hostname.
-- No analytics, no telemetry, and no CDN: the page and its pixel font are served from the package itself.
+- The server listens on `127.0.0.1` only and refuses requests addressed to any other hostname, unless you add one yourself (for Tailscale).
+- Changes need a custom header, so other websites can't write to your town.
+- No analytics, no telemetry, no CDN: the page and its pixel font ship with the package.
 - The only network call is `gh pr list` to your own GitHub account, and only if you already use `gh`.
-- Transcript contents are never read. Agent Town only looks at file timestamps.
+- Claude Code transcripts are never opened. Agent Town only looks at file timestamps and folder names.
 
 ## Requirements
 
-- Node.js 18+
-- git 2.31+
-- Optional: `gh` (GitHub CLI), Claude Code
-
-No dependencies.
+- Node.js 18+, git 2.31+. No dependencies.
+- Optional: `gh`, Claude Code, Tailscale.
 
 ## Development
 
 ```bash
-git clone <this repo> && cd agent-town
 npm run demo        # fake data
 npm start           # current repo
 npm test
 ```
 
-The whole city is one HTML file with a canvas, `public/index.html`, with no build step. The CLI is in `bin/`, and data collection and the server are in `lib/`.
+The whole city is one HTML file with a canvas, `public/index.html`, with no build step. The CLI is in `bin/`, data collection and the server are in `lib/`, and the plugin is `.claude-plugin/`, `commands/`, `skills/` and `hooks/`.
 
 ## License
 

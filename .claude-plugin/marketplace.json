@@ -1,0 +1,16 @@
+{
+  "name": "agent-town",
+  "owner": {
+    "name": "Agent Town contributors"
+  },
+  "metadata": {
+    "description": "Local marketplace for the Agent Town plugin"
+  },
+  "plugins": [
+    {
+      "name": "agent-town",
+      "source": "./",
+      "description": "A brick-style pixel city of your git worktrees and Claude Code sessions, with your todos as construction sites."
+    }
+  ]
+}

@@ -48,6 +48,39 @@ aside h3{font:700 11px Silkscreen,monospace;margin:18px 0 6px;display:flex;align
 .row .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font-size:11px;color:var(--muted);white-space:nowrap}
 .hint{color:var(--muted);font-size:11px;margin-top:6px}
+#banner{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#fff4d6;color:#5c4400;border:1px solid #f0d58a;border-radius:10px;padding:7px 12px;font-size:12px;display:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
+#banner code{background:rgba(0,0,0,.06)}
+#privacy{position:absolute;right:16px;bottom:16px;font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 10px;pointer-events:none}
+#quests{position:absolute;right:16px;bottom:48px;width:310px;max-width:calc(100% - 32px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.08);overflow:hidden}
+#qhead{display:flex;align-items:center;gap:8px;padding:9px 12px;font:700 11px Silkscreen,monospace;cursor:pointer;user-select:none}
+#qhead span{color:var(--muted);font-weight:400}
+#qhead .bar{flex:1;height:5px;border-radius:9px;background:var(--chip);overflow:hidden}
+#qhead .bar i{display:block;height:100%;background:#2f9e44}
+#qlist{max-height:48vh;overflow:auto;border-top:1px solid var(--line)}
+#quests.min #qlist{display:none}
+.q{padding:8px 12px;border-bottom:1px solid var(--line)}
+.q:last-child{border-bottom:0}
+.q .qt{display:flex;gap:8px;align-items:center;cursor:pointer}
+.q .qt b{font-weight:600}
+.q .ck{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--muted);flex:none;display:grid;place-items:center;font-size:9px;line-height:1}
+.q.done .ck{background:#2f9e44;border-color:#2f9e44;color:#fff}
+.q.next .ck{border-color:#e8590c}
+.q .qs{color:var(--muted);font-size:11.5px;margin:2px 0 0 22px}
+.q.done .qs{color:#2f9e44}
+.q .qd{display:none;margin:6px 0 2px 22px;font-size:12px}
+.q.open .qd{display:block}
+.q ol{margin:4px 0;padding-left:18px}
+code{font:11px ui-monospace,Menlo,monospace;background:var(--chip);padding:1px 5px;border-radius:5px}
+.q pre{font:11px ui-monospace,Menlo,monospace;background:var(--chip);padding:6px 8px;border-radius:7px;white-space:pre-wrap;word-break:break-all;margin:5px 0;user-select:all}
+.q a{color:inherit}
+button.sm{font-size:11px;padding:3px 8px;border-radius:7px}
+.q input{font:inherit;font-size:11px;padding:3px 8px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:175px}
+.cand{display:flex;gap:6px;align-items:center;margin:4px 0}.cand span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.row .late{color:#e8590c}
+#addTodo{display:flex;gap:6px;margin:14px 0 2px}
+#addTodo input,#addTodo select{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;min-width:0}
+#addTodo input{flex:1}#addTodo select{max-width:96px}#addTodo button{padding:6px 10px;font-size:12px}
+@media (max-width:760px){#quests{bottom:auto;top:54px;right:8px;width:250px}#privacy{display:none}#banner{top:auto;bottom:60px}}
 @media (max-width:760px){body{flex-direction:column}#stage{height:62vh;flex:none}aside{width:auto;border-left:0;border-top:1px solid var(--line);flex:1}#title h1{font-size:16px}#tools{top:auto;bottom:16px}}
 </style>
 </head>
@@ -62,11 +95,15 @@ aside h3{font:700 11px Silkscreen,monospace;margin:18px 0 6px;display:flex;align
     <button id="bFit">Recenter</button>
   </div>
   <div id="card"><button class="x" id="cx">×</button><div id="cardBody"></div></div>
+  <div id="banner"></div>
+  <div id="quests" class="min"><div id="qhead"></div><div id="qlist"></div></div>
+  <div id="privacy">🔒 Everything stays on your machine</div>
 </div>
 <aside>
   <div class="px" style="font-size:11px;color:var(--muted)">CITIZENS</div>
   <div class="stats" id="stats" style="margin-top:8px"></div>
   <div class="hint">Drag to pan · scroll to zoom · click a citizen</div>
+  <form id="addTodo" autocomplete="off"><input id="atTitle" placeholder="Add a todo… (it becomes a construction site)" maxlength="200"><select id="atArea" title="Neighborhood"></select><button>Add</button></form>
   <div id="list"></div>
 </aside>
 <script>
@@ -84,6 +121,7 @@ const DIST={
   d5:{color:"#13a3a3", blocks:[[2,2]],             lab:[23.5,23.5,8]},
 };
 const STAT={
+  waiting: {label:"Needs you",color:"#d6336c", icon:"?",  order:0},
   working: {label:"Working",  color:"#e6a700", icon:"⚡", order:0},
   review:  {label:"PR open",  color:"#e8590c", icon:"PR", order:1},
   shipped: {label:"Shipped",  color:"#2f9e44", icon:"✓",  order:2},
@@ -92,6 +130,8 @@ const STAT={
 };
 
 // ---------- helpers ----------
+let MEASURE=null;const LAMPS=[];let sites=[],TODOS=[],QUESTS={},INFO={};
+function mark(x,y,w,d){for(let i=Math.floor(x+.04);i<Math.ceil(x+w-.04);i++)for(let j=Math.floor(y+.04);j<Math.ceil(y+d-.04);j++)MEASURE.add(i+","+j);}
 let ctx;
 const iso=(x,y,z=0)=>[(x-y)*TW/2,(x+y)*TH/2-z*ZU];
 const hr=(a,b=0,c=0)=>{const h=Math.sin(a*12.9898+b*78.233+c*37.719)*43758.5453;return h-Math.floor(h);};
@@ -99,14 +139,14 @@ const sc={};
 function shade(c,f){const k=c+f;if(sc[k])return sc[k];const h=c.replace("#","");let r=parseInt(h.substr(0,2),16),g=parseInt(h.substr(2,2),16),b=parseInt(h.substr(4,2),16);
   if(f<=1){r*=f;g*=f;b*=f}else{const t=f-1;r+=(255-r)*t;g+=(255-g)*t;b+=(255-b)*t}return sc[k]=`rgb(${r|0},${g|0},${b|0})`;}
 const OUT="rgba(40,22,18,.30)";
-function poly(pts,fill,stroke){ctx.beginPath();for(let i=0;i<pts.length;i++){const p=iso(pts[i][0],pts[i][1],pts[i][2]||0);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}
+function poly(pts,fill,stroke){if(MEASURE&&pts.every(p=>!p[2])){const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);mark(Math.min(...xs),Math.min(...ys),Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys));}ctx.beginPath();for(let i=0;i<pts.length;i++){const p=iso(pts[i][0],pts[i][1],pts[i][2]||0);i?ctx.lineTo(p[0],p[1]):ctx.moveTo(p[0],p[1]);}
   ctx.closePath();ctx.fillStyle=fill;ctx.fill();if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=.7;ctx.stroke();}}
 function stud(cx,cy,z,c,s=1){const[sx,sy]=iso(cx,cy,z);const rx=TW*.15*s,ry=rx*.5,hh=3*s;
   ctx.fillStyle=shade(c,.7);ctx.beginPath();ctx.ellipse(sx,sy,rx,ry,0,0,7);ctx.fill();ctx.fillRect(sx-rx,sy-hh,rx*2,hh);
   ctx.fillStyle=shade(c,1.12);ctx.beginPath();ctx.ellipse(sx,sy-hh,rx,ry,0,0,7);ctx.fill();}
 function studsOn(x,y,z,w,d,c){if(w<.4||d<.4)return;const nw=Math.max(1,Math.round(w)),nd=Math.max(1,Math.round(d)),s=Math.min(1,w/nw,d/nd);
   for(let j=0;j<nd;j++)for(let i=0;i<nw;i++)stud(x+(i+.5)*w/nw,y+(j+.5)*d/nd,z,c,s);}
-function box(x,y,z,w,d,h,c,studs){
+function box(x,y,z,w,d,h,c,studs){if(MEASURE&&z<=.01)mark(x,y,w,d);
   poly([[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]],shade(c,.84),OUT);
   poly([[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]],shade(c,.66),OUT);
   poly([[x,y,z+h],[x+w,y,z+h],[x+w,y+d,z+h],[x,y+d,z+h]],c,OUT);
@@ -157,11 +197,11 @@ function buildGround(){ground=document.createElement("canvas");ground.width=GW*G
 // ---------- static scenery ----------
 const statics=[];
 const add=(k,fn)=>statics.push({k,draw:fn});
-function frustum(x,y,z,w,d,h,i,c,top=true){
+function frustum(x,y,z,w,d,h,i,c,top=true){if(MEASURE&&z<=.01)mark(x,y,w,d);
   poly([[x,y+d,z],[x+w,y+d,z],[x+w-i,y+d-i,z+h],[x+i,y+d-i,z+h]],shade(c,.84),OUT);
   poly([[x+w,y,z],[x+w,y+d,z],[x+w-i,y+d-i,z+h],[x+w-i,y+i,z+h]],shade(c,.66),OUT);
   if(top)poly([[x+i,y+i,z+h],[x+w-i,y+i,z+h],[x+w-i,y+d-i,z+h],[x+i,y+d-i,z+h]],c,OUT);}
-function cyl(cx,cy,z,r,h,c,bands){const[a,b]=iso(cx,cy,z),t=b-h*ZU,rx=r*TW*.707,ry=r*TH*.707;
+function cyl(cx,cy,z,r,h,c,bands){if(MEASURE&&z<=.01)mark(cx-r,cy-r,2*r,2*r);const[a,b]=iso(cx,cy,z),t=b-h*ZU,rx=r*TW*.707,ry=r*TH*.707;
   const g=ctx.createLinearGradient(a-rx,0,a+rx,0);g.addColorStop(0,shade(c,.95));g.addColorStop(.45,shade(c,.82));g.addColorStop(1,shade(c,.56));
   ctx.beginPath();ctx.moveTo(a+rx,b);ctx.ellipse(a,b,rx,ry,0,0,Math.PI);ctx.lineTo(a-rx,t);ctx.lineTo(a+rx,t);ctx.closePath();ctx.fillStyle=g;ctx.fill();
   ctx.strokeStyle=OUT;ctx.lineWidth=.7;ctx.stroke();
@@ -207,7 +247,7 @@ function izakaya(x,y,w,d,c="#8b5e3c"){add(K(x,y,w,d),()=>{box(x,y,0,w,d,2.2,c,fa
   gable(x,y,2.2,w,d,.9,"#34343c",c);lantern(x+.25,y+d+.06,.95);lantern(x+w-.25,y+d+.06,.95);
   box(x+w-.2,y+d,1.3,.08,.1,.9,NEON[Math.floor(hr(x,y)*6)]);});}
 function torii(x,y){add(x+y+1,()=>{const R="#d6332b";box(x,y,0,.14,.14,1.9,R);box(x+1,y,0,.14,.14,1.9,R);box(x-.2,y-.02,1.4,1.55,.18,.14,R);box(x-.32,y-.05,1.8,1.78,.24,.18,"#222");});}
-function lamps(){for(const bx of[2,11,20])for(const by of[2,11,20])for(const[dx,dy]of[[.12,6.88],[6.88,.12]]){const x=bx+dx,y=by+dy;
+function lamps(){for(const bx of[2,11,20])for(const by of[2,11,20])for(const[dx,dy]of[[.12,6.88],[6.88,.12]]){const x=bx+dx,y=by+dy;LAMPS.push([x,y]);
   add(x+y,()=>{box(x-.04,y-.04,0,.08,.08,2.2,"#3b3a40");box(x-.1,y-.1,2.2,.2,.2,.2,"#ffe9a8");});}}
 
 const CITIES={
@@ -440,7 +480,7 @@ let THEME=CITIES.sf;
 // ---------- agents ----------
 const HAIR=["#2b1d14","#5a3a22","#c9822f","#e8c66a","#1b1b1b","#8a3324","#d9d9d9"];
 const LEGS=["#2d3a55","#353035","#4a3a2c","#26446b","#55555f"];
-const SPEED={working:1.5,review:.8,shipped:.75,idle:.6,snoozing:.35};
+const SPEED={waiting:.3,working:1.5,review:.8,shipped:.75,idle:.6,snoozing:.35};
 const SLOTS=Object.keys(DIST);
 const strHash=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return(h>>>0)%100003;};
 let agents=[];const byId=new Map();const slotOf={};let DEMO=false,loaded=false,offline=false;
@@ -473,10 +513,12 @@ function applyData(d){const list=d.agents||[];assignDistricts(list);DEMO=!!d.dem
   for(const rec of list){seen.add(rec.id);let a=byId.get(rec.id);
     if(a){const old=a.d;Object.assign(a,rec);a.st=rec.status;a.d=slotOf[rec.repo];a.speed=SPEED[a.st]*a.spd;if(a.d!==old)a.allowed=new Set(homeNodes(a.d));}
     else{a=makeAgent(rec);if(loaded)a.drop=60;byId.set(rec.id,a);}
+    if(rec.status==="working"&&a.st!=="working")a.drop=Math.max(a.drop,6);
     next.push(a);}
   for(const[id,a]of byId)if(!seen.has(id)){byId.delete(id);if(hover===a)hover=null;if(sel===a)select(null);}
-  agents=next;loaded=true;buildPanel();updateSub();if(sel)select(sel,false);}
-async function poll(){if(document.hidden&&loaded)return;
+  agents=next;const first=!loaded;loaded=true;applyExtras(d,first);buildPanel();updateSub();
+  if(sel&&sel.isSite){const s2=siteById.get(sel.id);select(s2||null,false);}else if(sel)select(sel,false);}
+async function poll(force){if(document.hidden&&loaded&&force!==true)return;
   try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);applyData(await r.json());offline=false;}
   catch(e){offline=true;}updateSub();}
 function updateSub(){const n=agents.length;let s=loaded?`${n} worktree${n===1?"":"s"} living in ${THEME.name}`:"Loading worktrees…";
@@ -484,14 +526,16 @@ function updateSub(){const n=agents.length;let s=loaded?`${n} worktree${n===1?""
   document.getElementById("sub").textContent=s;}
 function nbrs(i,j){const n=[];if(i>0)n.push([i-1,j]);if(i<3)n.push([i+1,j]);if(j>0)n.push([i,j-1]);if(j<3)n.push([i,j+1]);return n;}
 function pickNext(a,at,prev){let c=nbrs(at[0],at[1]);if(prev&&c.length>1)c=c.filter(n=>n[0]!==prev[0]||n[1]!==prev[1]);
+  if(a.site&&!a.site.t.done&&Math.random()<.6){const g=nearestNode(a,a.site);if(g){const dist=n=>Math.abs(n[0]-g[0])+Math.abs(n[1]-g[1]);return c.slice().sort((p,q)=>dist(p)-dist(q))[0];}}
   const home=c.filter(n=>a.allowed.has(n[0]+","+n[1]));const pool=(home.length&&Math.random()<.88)?home:c;return pool[Math.floor(Math.random()*pool.length)];}
 const sg=(i,s)=>i===0?1:i===3?-1:s;
 const nodePos=(a,n)=>[NX[n[0]]+sg(n[0],a.sx)*1.5+a.jx*.4,NX[n[1]]+sg(n[1],a.sy)*1.5+a.jy*.4];
 function updAgent(a,dt,t){
   if(a.drop>0)a.drop=Math.max(0,a.drop-dt*120);
+  if(a.trip){tripStep(a,dt,t);return;}
   if(a.pause>0){a.pause-=dt;a.moving=false;a.hop=a.st==="shipped"&&((t+a.seed*5)%6<1.2)?Math.abs(Math.sin(t*9))*5:0;}
   else{const A=nodePos(a,a.from),B=nodePos(a,a.to),len=Math.hypot(B[0]-A[0],B[1]-A[1])||1;a.t+=dt*a.speed/len;a.moving=true;a.hop=0;
-    if(a.t>=1){a.t=0;const p=a.from;a.from=a.to;a.to=pickNext(a,a.from,p);
+    if(a.t>=1){a.t=0;const p=a.from;a.from=a.to;a.to=pickNext(a,a.from,p);if(maybeVisit(a))return;
       const pp={working:.15,review:.4,shipped:.45,idle:.5,snoozing:.85}[a.st];if(Math.random()<pp)a.pause=(a.st==="snoozing"?6:2)+Math.random()*6;}}
   const A=nodePos(a,a.from),B=nodePos(a,a.to);a.x=A[0]+(B[0]-A[0])*a.t;a.y=A[1]+(B[1]-A[1])*a.t;
   const dx=B[0]-A[0],dy=B[1]-A[1];if(a.moving&&(dx||dy)){a.face=(dx-dy)>=0?1:-1;a.back=(dx+dy)<0;}else if(!a.moving)a.back=false;}
@@ -562,13 +606,14 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   if(follow){const[fx,fy]=iso(follow.x,follow.y,0);const tx=W/2-fx*cam.z,ty=H/2-(fy-20)*cam.z;cam.ox+=(tx-cam.ox)*Math.min(1,dt*4);cam.oy+=(ty-cam.oy)*Math.min(1,dt*4);}
   ctx=mctx;ctx.setTransform(DPR,0,0,DPR,0,0);ctx.fillStyle=getComputedStyle(document.body).backgroundColor;ctx.fillRect(0,0,W,H);
   ctx.setTransform(DPR*cam.z,0,0,DPR*cam.z,DPR*cam.ox,DPR*cam.oy);ctx.imageSmoothingEnabled=true;
-  ctx.drawImage(ground,-GOX,-GOY,GW,GH);
+  drawSky();ctx.drawImage(ground,-GOX,-GOY,GW,GH);
   if(waterCells.length)for(let i=0;i<10;i++){const c=waterCells[Math.floor(hr(i,33)*waterCells.length)],x=c[0]+hr(i,31)*.5,y=c[1]+hr(i,32)*.8,a=(Math.sin(T*1.5+i)+1)/2;poly([[x,y],[x+.4,y],[x+.4,y+.06],[x,y+.06]],`rgba(255,255,255,${.15+a*.45})`);}
-  const objs=statics.slice();agents.forEach(a=>objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)}));cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
+  const objs=statics.slice();for(const st of sites)objs.push({k:st.cx+st.cy+1,draw:()=>drawSite(st)});agents.forEach(a=>objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)}));cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
   if(THEME.boat)objs.push({k:THEME.boat.x+.4+boat.y,draw:drawBoat});objs.sort((p,q)=>p.k-q.k);for(const o of objs)o.draw();
   for(const p of smoke){const[sx,sy]=iso(p.x,p.y,p.z);const s=4+p.l*3;ctx.fillStyle=`rgba(200,200,205,${Math.max(0,.75-p.l*.19)})`;ctx.fillRect(sx-s/2,sy-s/2,s,s);}
+  drawUnlocks();
   if(showLabels)Object.keys(DIST).forEach(distLabel);
-  agents.forEach(a=>bubble(a,T));
+  siteMarkers();agents.forEach(a=>bubble(a,T));
   if(showNames)agents.forEach(a=>{if(a!==sel&&a!==hover)nameTag(a);});
   if(hover&&hover!==sel)nameTag(hover);if(sel)nameTag(sel);
   requestAnimationFrame(frame);}
@@ -576,7 +621,8 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
 // ---------- interaction ----------
 const toWorld=(mx,my)=>[(mx-cam.ox)/cam.z,(my-cam.oy)/cam.z];
 function pick(mx,my){const[wx,wy]=toWorld(mx,my);let best=null,bk=-1e9;
-  for(const a of agents){const[sx,sy]=iso(a.x,a.y,0);if(Math.abs(wx-sx)<9&&wy<sy+4&&wy>sy-a.hop-30&&a.x+a.y>bk){best=a;bk=a.x+a.y;}}return best;}
+  for(const a of agents){const[sx,sy]=iso(a.x,a.y,0);if(Math.abs(wx-sx)<9&&wy<sy+4&&wy>sy-a.hop-30&&a.x+a.y>bk){best=a;bk=a.x+a.y;}}
+  if(best)return best;for(const st of sites){const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-30)return st;}return null;}
 let drag=null;
 cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy,moved:false};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();
@@ -589,8 +635,10 @@ cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientR
 const card=document.getElementById("card"),cardBody=document.getElementById("cardBody");
 function ago(s){const m=(Date.now()-Date.parse(s))/6e4;if(m<2)return"just now";if(m<60)return`${m|0}m ago`;const h=m/60;if(h<24)return`${h|0}h ago`;return`${(h/24)|0}d ago`;}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",!!a&&r.dataset.id===a.id));
+function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",!!a&&(r.dataset.id===a.id||r.dataset.site===a.id)));
   if(!a){card.style.display="none";follow=null;return;}
+  QB.classList.add("min");renderQuestHead();
+  if(a.isSite)return selectSite(a,fly);
   const S=STAT[a.st],D=DIST[a.d];
   cardBody.innerHTML=`<span class="pill" style="color:${S.color}"><span class="dot" style="background:${S.color}"></span>${S.label}</span>
   <h2>${esc(a.title)}</h2><dl>
@@ -611,27 +659,198 @@ const bL=document.getElementById("bLabels"),bN=document.getElementById("bNames")
 bL.onclick=()=>{showLabels=!showLabels;bL.classList.toggle("on",showLabels);};
 bN.onclick=()=>{showNames=!showNames;bN.classList.toggle("on",showNames);};
 
+// ---------- todos: construction sites ----------
+// Each open todo is a construction site on an empty lot in its neighborhood;
+// a finished todo becomes a small building on the same lot for a week.
+const post=(u,b)=>fetch(u,{method:"POST",headers:{"Content-Type":"application/json","X-Agent-Town":"1"},body:JSON.stringify(b)}).then(r=>r.json());
+const LOTS={},lotOf={},siteById=new Map();let OVERFLOW=0,CRANE=null;
+const STOP=new Set(["the","and","for","with","fix","feat","add","chore","claude","update","new","todo","from","into","this","that","make","refactor","docs","test","tests"]);
+const words=s=>String(s||"").toLowerCase().split(/[^a-z0-9]+/).filter(w=>w.length>2&&!STOP.has(w));
+function similar(a,b){const A=new Set(words(a)),B=[...new Set(words(b))];if(!A.size||!B.length)return 0;let n=0;for(const w of B)if(A.has(w))n++;return n/Math.min(A.size,B.length);}
+const isOverdue=t=>!t.done&&!!t.due&&Date.parse(t.due.length<=10?t.due+"T23:59:59":t.due)<Date.now();
+
+// Find empty interior cells by "drawing" the scenery once and recording
+// every ground-level footprint.
+function computeLots(){const keep=ctx;ctx=document.createElement("canvas").getContext("2d");MEASURE=new Set();
+  try{for(const st of statics)st.draw();}catch(e){}
+  const occ=MEASURE;MEASURE=null;ctx=keep;
+  for(const k of SLOTS){const cells=[];for(const[bi,bj]of DIST[k].blocks){const x0=BANDS[bi]+2,y0=BANDS[bj]+2;
+    for(let x=x0+1;x<x0+6;x++)for(let y=y0+1;y<y0+6;y++){const t=cellType(x,y);if(t!=="water"&&t!=="road"&&t!=="walk"&&!occ.has(x+","+y))cells.push([x,y]);}}
+    // Prefer lots with nothing in front of them (the camera looks from +x,+y).
+    const hid=([x,y])=>[[1,0],[0,1],[1,1],[2,1],[1,2],[2,2]].filter(([dx,dy])=>occ.has((x+dx)+","+(y+dy))).length;
+    cells.sort((p,q)=>hid(p)-hid(q)||hr(p[0],p[1],5)-hr(q[0],q[1],5));LOTS[k]=cells;}
+  for(const id in lotOf)delete lotOf[id];}
+
+function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sites.map(st=>[st.id,st]));
+  // Finished: the last week's, at most 8 (checklist items have no finish time, so they count as recent).
+  const fin=TODOS.filter(t=>t.done&&(!t.doneAt||now-Date.parse(t.doneAt)<7*864e5)).sort((p,q)=>String(q.doneAt||"").localeCompare(String(p.doneAt||""))).slice(0,8);
+  const vis=TODOS.filter(t=>!t.done).concat(fin).sort((p,q)=>(p.done-q.done)||String(p.due||"9").localeCompare(String(q.due||"9")));
+  const placed=[],taken={},busy=new Set();OVERFLOW=0;
+  for(const t of vis){let d=t.area&&slotOf[t.area]?slotOf[t.area]:null,match=null,best=0;
+    for(const a of agents){if(d&&a.d!==d)continue;const sc=similar(a.title,t.title);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
+    if(!match&&d&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;
+    if(!d&&match)d=match.d;
+    if(!d)d=SLOTS.filter(k=>LOTS[k]).sort((p,q)=>(LOTS[q].length-(taken[q]||0))-(LOTS[p].length-(taken[p]||0)))[0];
+    const lots=LOTS[d]||[];taken[d]=taken[d]||0;
+    const used=new Set(placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy));
+    let lot=lotOf[t.id]&&lots.some(l=>l[0]===lotOf[t.id][0]&&l[1]===lotOf[t.id][1])&&!used.has(lotOf[t.id].join(","))?lotOf[t.id]:lots.find(l=>!used.has(l.join(",")));
+    if(!lot){OVERFLOW++;continue;}
+    lotOf[t.id]=lot;taken[d]++;if(match&&!t.done)busy.add(match);
+    const old=prev.get(t.id);
+    placed.push({isSite:true,id:t.id,t,title:t.title,d,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
+      agent:t.done?null:match,fresh:t.done&&((old&&!old.t.done)||(t.doneAt&&now-Date.parse(t.doneAt)<864e5))});}
+  sites=placed;siteById.clear();sites.forEach(st=>siteById.set(st.id,st));
+  agents.forEach(a=>a.site=null);sites.forEach(st=>{if(st.agent)st.agent.site=st;});
+  CRANE=QUESTS.ground?sites.filter(st=>!st.t.done).sort((p,q)=>(LOTS[q.d]||[]).length-(LOTS[p.d]||[]).length)[0]||null:null;}
+
+function nearestNode(a,st){let best=null,bd=1e9;for(const key of a.allowed){const n=key.split(",").map(Number),p=nodePos(a,n),dd=Math.hypot(p[0]-st.x,p[1]-st.y);if(dd<bd){bd=dd;best=n;}}return best;}
+// At the node nearest its site, a builder walks over, works a while, and comes back.
+function maybeVisit(a){const st=a.site;if(!st||st.t.done||!siteById.has(st.id)||(a.visitAt||0)>T)return false;
+  const n=nearestNode(a,st);if(!n||n[0]!==a.from[0]||n[1]!==a.from[1])return false;
+  const p=nodePos(a,a.from);a.trip={pts:[p,[st.x,p[1]],[st.x,st.y+.3]],i:0,t:0,dir:1,wait:0,work:5+Math.random()*5};return true;}
+function tripStep(a,dt,t){const tr=a.trip;
+  if(tr.wait>0){tr.wait-=dt;a.moving=false;a.hop=Math.abs(Math.sin(t*9))*2.5;if(tr.wait<=0){tr.dir=-1;tr.i=tr.pts.length-1;tr.t=0;}return;}
+  const P=tr.pts[tr.i],Q=tr.pts[tr.i+tr.dir];
+  if(!Q){if(tr.dir===1){tr.wait=tr.work;return;}a.trip=null;a.visitAt=T+25+Math.random()*25;a.t=0;return;}
+  const len=Math.hypot(Q[0]-P[0],Q[1]-P[1])||.001;tr.t+=dt*Math.max(.7,a.speed)/len;a.moving=true;a.hop=0;
+  if(tr.t>=1){tr.t=0;tr.i+=tr.dir;a.x=Q[0];a.y=Q[1];return;}
+  a.x=P[0]+(Q[0]-P[0])*tr.t;a.y=P[1]+(Q[1]-P[1])*tr.t;const dx=Q[0]-P[0],dy=Q[1]-P[1];if(dx||dy){a.face=(dx-dy)>=0?1:-1;a.back=(dx+dy)<0;}}
+
+function drawSite(st){const x=st.cx,y=st.cy,c=DIST[st.d].color;
+  if(st.t.done){const h=1.3+hr(x,y,3)*1.5;box(x+.12,y+.12,0,.76,.76,h,c,true);windows(x+.12,y+.12,0,.76,.76,h,"#fdf6e3",{dens:1.4,lit:.25});door(x+.12,y+.12,.76,.76,c);
+    box(x+.7,y+.2,h,.04,.04,.7,"#555");poly([[x+.74,y+.2,h+.7],[x+.74,y+.2,h+.45],[x+.74,y+.55,h+.57]],"#ffd43b");
+    if(st.fresh){const[a,b]=iso(x+.5,y+.5,h+.9);for(let i=0;i<7;i++){const k=(T*.8+i/7)%1;ctx.fillStyle=NEON[i%NEON.length];ctx.globalAlpha=1-k;ctx.fillRect(a+Math.cos(i*.9)*k*16,b-k*14+Math.sin(i*1.7)*4,2.2,2.2);}ctx.globalAlpha=1;}
+    return;}
+  poly([[x+.05,y+.05],[x+.95,y+.05],[x+.95,y+.95],[x+.05,y+.95]],"#b48b58","rgba(0,0,0,.18)");
+  for(let i=0;i<3;i++)poly([[x+.14+i*.26,y+.18],[x+.22+i*.26,y+.18],[x+.22+i*.26,y+.82],[x+.14+i*.26,y+.82]],"rgba(90,60,30,.18)");
+  box(x+.22,y+.22,0,.56,.56,.5+.15*hr(x,y,4),shade(c,1.12),false);
+  const P="#c4cad1",W="#a0743f";for(const[u,v]of[[.12,.12],[.82,.12],[.12,.82],[.82,.82]])box(x+u,y+v,0,.06,.06,1.5,P);
+  for(const z of[.75,1.45]){box(x+.12,y+.82,z,.76,.06,.06,W);box(x+.82,y+.12,z,.06,.76,.06,W);}
+  box(x+.05,y+.93,0,.05,.05,.62,"#6b4a2a");box(x-.08,y+.93,.5,.32,.05,.3,"#fffdf6");poly(fq("L",x-.08,y+.93,.32,.05,.05,.56,.27,.74),c);
+  if(st===CRANE){box(x+.46,y+.46,.5,.08,.08,5.2,"#f5c518");box(x-1.4,y+.46,5.7,2.6,.08,.08,"#f5c518");box(x+.8,y+.4,5.4,.3,.2,.3,"#495057");
+    const sw=Math.sin(T*.8)*.15,[a,b]=iso(x-1.1+sw,y+.5,5.7),[a2,b2]=iso(x-1.1+sw,y+.5,2.2);ctx.strokeStyle="#333";ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(a,b);ctx.lineTo(a2,b2);ctx.stroke();
+    box(x-1.2+sw,y+.42,2,.2,.16,.2,c);}
+  if(st.overdue){const on=Math.sin(T*6)>0;frustum(x+.7,y+.96,0,.24,.24,.5,.1,on?"#ff6a00":"#b84a00");box(x+.78,y+1.04,.22,.08,.08,.07,"#fff");
+    if(on){const[a,b]=iso(x+.82,y+1.08,.6);ctx.fillStyle="rgba(255,120,0,.35)";ctx.beginPath();ctx.arc(a,b,7,0,7);ctx.fill();}}}
+
+function siteMarkers(){for(const st of sites){if(st.t.done)continue;const[sx,sy0]=iso(st.x,st.y,2.1),sy=sy0+Math.sin(T*2+st.cx)*1.5,col=st.overdue?"#e8590c":DIST[st.d].color;
+  ctx.fillStyle=st.overdue&&Math.sin(T*6)>0?"#fff1e6":"#fff";ctx.strokeStyle=col;ctx.lineWidth=1.3;rr(sx-9,sy-12,18,14,4);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx-3,sy+2);ctx.lineTo(sx,sy+6);ctx.lineTo(sx+3,sy+2);ctx.fill();ctx.stroke();ctx.fillRect(sx-3.5,sy+.6,7,2);
+  ctx.font="9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=col;ctx.fillText("🚧",sx,sy-5);ctx.textAlign="left";ctx.textBaseline="alphabetic";}}
+// Quest unlocks: sun, balloon, blimp and glowing lamps.
+function drawSky(){if(!QUESTS.morning)return;const[a,b]=iso(-7,7,24);const g=ctx.createRadialGradient(a,b,4,a,b,70);
+  g.addColorStop(0,"rgba(255,214,102,.9)");g.addColorStop(.35,"rgba(255,190,80,.3)");g.addColorStop(1,"rgba(255,190,80,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(a,b,70,0,7);ctx.fill();
+  ctx.fillStyle="#ffd43b";ctx.beginPath();ctx.arc(a,b,17,0,7);ctx.fill();ctx.strokeStyle="rgba(255,190,60,.8)";ctx.lineWidth=2;
+  for(let i=0;i<10;i++){const t=i/10*Math.PI*2+T*.15;ctx.beginPath();ctx.moveTo(a+Math.cos(t)*23,b+Math.sin(t)*23);ctx.lineTo(a+Math.cos(t)*31,b+Math.sin(t)*31);ctx.stroke();}}
+function drawUnlocks(){
+  if(QUESTS.wake)for(const[x,y]of LAMPS){const[a,b]=iso(x,y,2.3),k=.75+.25*Math.sin(T*2+x);ctx.fillStyle=`rgba(255,226,130,${.32*k})`;ctx.beginPath();ctx.arc(a,b,8,0,7);ctx.fill();}
+  if(QUESTS.grow){const[a,b]=iso(6,25,17+Math.sin(T*.7)*.8);const cols=["#e03131","#ffffff","#1c7ed6","#ffffff","#e03131"];
+    for(let i=0;i<5;i++){ctx.fillStyle=cols[i];ctx.beginPath();ctx.ellipse(a,b,15-Math.abs(i-2)*3.2,19,0,0,7);ctx.fill();}
+    ctx.strokeStyle="#5a3a22";ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(a-7,b+15);ctx.lineTo(a-4,b+27);ctx.moveTo(a+7,b+15);ctx.lineTo(a+4,b+27);ctx.stroke();
+    ctx.fillStyle="#8a5a2b";ctx.fillRect(a-5,b+26,10,7);}
+  if(QUESTS.phone){const u=((T*.6)%46)-8,[a,b]=iso(u,-6,21);ctx.fillStyle="#adb5bd";ctx.beginPath();ctx.ellipse(a,b,26,9,0,0,7);ctx.fill();
+    ctx.fillStyle="#868e96";ctx.beginPath();ctx.moveTo(a-22,b);ctx.lineTo(a-32,b-8);ctx.lineTo(a-30,b+7);ctx.closePath();ctx.fill();ctx.fillRect(a-6,b+8,12,4);
+    ctx.fillStyle="#fff";ctx.font="700 7px Silkscreen";ctx.textAlign="center";ctx.fillText("ON THE GO",a+2,b+3);ctx.textAlign="left";}}
+
+// ---------- quest board ----------
+const QB=document.getElementById("quests");let openQ=null,qKey="";
+const QUEST_DEFS=[
+ {k:"grow",t:"Grow your town",s:"Add the repos you work in.",u:"a hot-air balloon",open:loadCands,
+  body:()=>`<div id="cands" class="hint">Looking in your usual code folders…</div><div class="hint">Or run <code>agent-town config add ~/code/my-app</code></div>`},
+ {k:"ground",t:"Break ground",s:"Connect your todos. Each becomes a construction site.",u:"a crane on the skyline",
+  body:()=>`Type one into <b>Add a todo</b> in the side panel, or tell Claude <code>/agent-town:town add Fix login @my-app</code>. They're saved in <code>${esc(INFO.todosFile||"TODO.md")}</code>, a plain checklist you can edit anywhere.<br><br>Keep todos in Notion, Linear or Things? Run <code>/agent-town:setup</code> and Claude imports them.<br><br><button class="sm" id="starter">Create a starter list</button>`},
+ {k:"wake",t:"Wake the town",s:"Light citizens up live as Claude works.",u:"glowing street lamps",
+  body:()=>`Opt-in Claude Code hooks tell this local server when a session is working, needs you, or stops. Nothing goes anywhere else. Install the plugin and run <code>/agent-town:setup</code>, or turn them on directly:<pre>agent-town hooks on</pre>`},
+ {k:"phone",t:"Take it with you",s:"Check on your town from your phone.",u:"a blimp in the sky",
+  body:()=>`Uses <a href="https://tailscale.com/download" target="_blank" rel="noopener noreferrer">Tailscale</a>, a private network between your own devices.<ol><li>Install Tailscale on this computer and your phone, same account.</li><li>Run:<pre>tailscale serve --bg ${esc(location.port||"4747")}</pre></li><li>Paste this machine's Tailscale name:<br><input id="tsName" placeholder="mac.tail1234.ts.net"> <button class="sm" id="tsSave">Allow</button></li><li>Open <code>https://&lt;that name&gt;</code> on your phone.</li></ol><span class="hint">Only devices signed in to your tailnet can reach it.</span>`},
+ {k:"morning",t:"Morning routine",s:"Have the town ready when you sit down.",u:"a sunrise",
+  body:()=>`Start the town quietly when you log in:<pre>agent-town autostart on</pre>Optional: refresh todos every weekday at 8 with Claude Code (add with <code>crontab -e</code>):<pre>0 8 * * 1-5 claude -p "/agent-town:town refresh"</pre>`},
+];
+function renderQuestHead(){const n=QUEST_DEFS.filter(x=>QUESTS[x.k]).length;
+  document.getElementById("qhead").innerHTML=`QUESTS <span>${n}/5</span><span class="bar"><i style="width:${n*20}%"></i></span><span>${QB.classList.contains("min")?"▴":"▾"}</span>`;}
+function renderQuests(){const key=JSON.stringify(QUESTS)+"|"+openQ+"|"+(INFO.todosFile||"");renderQuestHead();if(key===qKey)return;qKey=key;
+  const next=QUEST_DEFS.find(x=>!QUESTS[x.k]);
+  document.getElementById("qlist").innerHTML=QUEST_DEFS.map(x=>{const done=!!QUESTS[x.k];
+    return`<div class="q${done?" done":""}${x===next?" next":""}${openQ===x.k?" open":""}" data-k="${x.k}"><div class="qt"><span class="ck">${done?"✓":""}</span><b>${x.t}</b></div>
+    <div class="qs">${done?"Unlocked "+x.u+".":(x===next?"Next: ":"")+x.s}</div><div class="qd">${openQ===x.k?x.body():""}</div></div>`;}).join("");
+  const st=document.getElementById("starter");if(st)st.onclick=()=>post("api/todos/starter",{}).then(r=>{st.textContent="Created "+(INFO.todosFile||"TODO.md");poll(true);});
+  const ts=document.getElementById("tsSave");if(ts)ts.onclick=()=>{const v=document.getElementById("tsName").value.trim();if(v)post("api/config",{allowHost:v}).then(r=>ts.textContent=r.ok?"Allowed ✓":"Try again");};
+  const q=QUEST_DEFS.find(x=>x.k===openQ);if(q&&q.open)q.open();}
+document.getElementById("qhead").onclick=()=>{QB.classList.toggle("min");renderQuestHead();};
+document.getElementById("qlist").onclick=e=>{const t=e.target.closest(".qt");if(!t)return;const k=t.parentNode.dataset.k;openQ=openQ===k?null:k;qKey="";renderQuests();};
+function loadCands(){fetch("api/candidates").then(r=>r.json()).then(list=>{const el=document.getElementById("cands");if(!el)return;
+  if(!list.length){el.innerHTML="No other repos found in ~/code, ~/Developer, ~/projects and friends.";return;}
+  el.innerHTML=list.slice(0,12).map(c=>`<div class="cand"><span title="${esc(c.display)}">${esc(c.name)}</span><button class="sm" data-p="${esc(c.path)}">Add</button></div>`).join("");
+  el.onclick=e=>{const b=e.target.closest("button[data-p]");if(!b)return;b.disabled=true;b.textContent="Added";post("api/config",{addRepo:b.dataset.p}).then(()=>poll(true));};}).catch(()=>{});}
+
+function renderBanner(d){const b=document.getElementById("banner");
+  if(d.sample==="demo"){b.innerHTML="Demo town: this is sample data, made up for screenshots.";b.style.display="block";}
+  else if(d.sample==="empty"){b.innerHTML="This is sample data. Nothing of yours found yet. Next: run <code>npx agent-town</code> inside a repo, or open <b>Grow your town</b> in Quests.";b.style.display="block";}
+  else b.style.display="none";}
+function hintsHtml(){let h="";
+  if(INFO.ghMissing)h+=`<p class="hint">PR bubbles are off. Next: install the GitHub CLI and run <code>gh auth login</code>.</p>`;
+  if(INFO.hidden)h+=`<p class="hint">Showing the ${agents.length} most active worktrees; ${INFO.hidden} more are hidden. Raise it with <code>agent-town config set maxWorktrees 200</code>.</p>`;
+  return h;}
+function dueText(t){if(!t.due||t.done)return"";const days=Math.round((Date.parse(t.due.slice(0,10)+"T12:00:00")-Date.now())/864e5);
+  return days<0?`<span class="late">${-days}d late</span>`:days===0?`<span class="late">today</span>`:`in ${days}d`;}
+function todosHtml(){const open=sites.filter(st=>!st.t.done),done=sites.filter(st=>st.t.done);
+  let h=`<h3><span class="dot" style="background:#a0743f"></span>Construction <span style="color:var(--muted);font-weight:400">${open.length}</span></h3>`;
+  if(!TODOS.length)h+=`<p class="hint">No todos yet. Next: open <b>Break ground</b> in Quests.</p>`;
+  else if(!open.length)h+=`<p class="hint">All caught up. Every lot is built.</p>`;
+  const row=(st,right)=>`<div class="row${sel===st?" sel":""}" data-site="${esc(st.id)}"><span class="dot" style="background:${DIST[st.d].color}"></span><span class="t">${esc(st.t.title)}</span><span class="s">${right}</span></div>`;
+  for(const st of open)h+=row(st,dueText(st.t));
+  if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more waiting for an empty lot.</p>`;
+  if(done.length){h+=`<h3><span class="dot" style="background:#2f9e44"></span>Finished this week <span style="color:var(--muted);font-weight:400">${done.length}</span></h3>`;for(const st of done)h+=row(st,"✓");}
+  return h;}
+function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.overdue?"#e8590c":"#a0743f";
+  cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>${t.done?"Finished":st.overdue?"Overdue":"Under construction"}</span>
+  <h2>${esc(t.title)}</h2><dl>
+  <dt>Neighborhood</dt><dd><span class="dot" style="background:${D.color}"></span> ${esc(D.name||t.area||"town")}</dd>
+  ${t.due?`<dt>Due</dt><dd>${esc(t.due)}${st.overdue?" · overdue":""}</dd>`:""}
+  <dt>From</dt><dd>${esc(t.source||"todos")}</dd>
+  ${st.agent?`<dt>Builder</dt><dd>${esc(st.agent.title)}</dd>`:""}</dl>
+  <button class="open" id="doneBtn">${t.done?"Reopen":"Mark done"}</button>${/^https?:\/\//.test(t.link||"")?`<a class="open ghost" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:""}`;
+  document.getElementById("doneBtn").onclick=()=>{
+    if(DEMO){t.done=!t.done;t.doneAt=t.done?new Date().toISOString():null;applySites(TODOS);buildPanel();select(siteById.get(t.id),false);return;}
+    post("api/todo",{id:t.id,done:!t.done}).then(()=>poll(true));};
+  card.style.display="block";if(fly)follow=st;}
+
+const AT=document.getElementById("addTodo"),atArea=document.getElementById("atArea");let atKey="";
+function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|");if(key===atKey)return;atKey=key;const cur=atArea.value;
+  atArea.innerHTML=`<option value="">Anywhere</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
+AT.onsubmit=e=>{e.preventDefault();const title=document.getElementById("atTitle").value.trim();if(!title)return;const area=atArea.value||null;
+  if(DEMO){TODOS.push({id:"local-"+Date.now(),title,area,done:false,source:"demo"});applySites(TODOS);buildPanel();document.getElementById("atTitle").value="";return;}
+  post("api/todo/add",{title,area}).then(r=>{if(r.ok){document.getElementById("atTitle").value="";poll(true);}});};
+function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
+  INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
+  if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
+  if(first&&(!QUEST_DEFS.every(x=>QUESTS[x.k]))&&d.sample!=="demo"&&innerWidth>760)QB.classList.remove("min");
+  applySites(d.todos);renderBanner(d);renderQuests();}
+
 // ---------- side panel ----------
 function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);
-  document.getElementById("stats").innerHTML=[["Citizens",agents.length,"var(--ink)"],["Shipped",c.shipped||0,STAT.shipped.color],["PR open",c.review||0,STAT.review.color],["Working",c.working||0,STAT.working.color],["Idle",c.idle||0,STAT.idle.color],["Snoozing",c.snoozing||0,STAT.snoozing.color]]
+  document.getElementById("stats").innerHTML=[["Citizens",agents.length,"var(--ink)"],...(c.waiting?[["Needs you",c.waiting,STAT.waiting.color]]:[]),["Shipped",c.shipped||0,STAT.shipped.color],["PR open",c.review||0,STAT.review.color],["Working",c.working||0,STAT.working.color],["Idle",c.idle||0,STAT.idle.color],["Snoozing",c.snoozing||0,STAT.snoozing.color]]
     .map(([l,n,col])=>`<div class="stat"><b style="color:${col}">${n}</b><span>${l}</span></div>`).join("");
   let h="";for(const k of SLOTS){const D=DIST[k],list=agents.filter(a=>a.d===k).sort((p,q)=>STAT[p.st].order-STAT[q.st].order||Date.parse(q.last)-Date.parse(p.last));
     if(!list.length)continue;h+=`<h3><span class="dot" style="background:${D.color}"></span>${esc(D.name)} <span style="color:var(--muted);font-weight:400">${list.length}</span></h3>`;
     for(const a of list){const S=STAT[a.st],t=D.repos.length>1?`${a.repo} / ${a.title}`:a.title;
       h+=`<div class="row${a===sel?" sel":""}" data-id="${esc(a.id)}"><span class="dot" style="background:${S.color}" title="${S.label}"></span><span class="t">${esc(t)}</span><span class="s">${ago(a.last)}</span></div>`;}}
-  if(loaded&&!agents.length)h=`<p class="hint">No worktrees yet. Create one with <code>git worktree add</code>, or start the CLI in another repo.</p>`;
-  const L=document.getElementById("list");L.innerHTML=h;L.onclick=e=>{const r=e.target.closest(".row");if(r)select(byId.get(r.dataset.id),true);};
+  if(loaded&&!agents.length)h=`<p class="hint">No worktrees yet. Next: run <code>npx agent-town</code> inside a repo, or open <b>Grow your town</b> in Quests.</p>`;
+  h=hintsHtml()+todosHtml()+(agents.length?`<div class="px" style="font-size:11px;color:var(--muted);margin-top:20px">NEIGHBORHOODS</div>`:"")+h;
+  const L=document.getElementById("list");L.innerHTML=h;L.onclick=e=>{const r=e.target.closest(".row");if(!r)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);else select(byId.get(r.dataset.id),true);};
 }
-function setCity(k){if(!CITIES[k])k="sf";THEME=CITIES[k];GROUND=THEME.ground;statics.length=0;THEME.build();lamps();buildGround();smoke.length=0;
+function setCity(k){if(!CITIES[k])k="sf";THEME=CITIES[k];GROUND=THEME.ground;statics.length=0;THEME.build();LAMPS.length=0;lamps();buildGround();smoke.length=0;
+  computeLots();applySites(TODOS);
   if(THEME.boat)boat.y=(THEME.boat.y0+THEME.boat.y1)/2;cars.forEach((c,i)=>c.c=THEME.cars[i%THEME.cars.length]);
   document.querySelectorAll("#cities button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
   updateSub();try{localStorage.setItem("agentTownCity",k);}catch(e){}}
 const cityBar=document.getElementById("cities");cityBar.innerHTML=Object.entries(CITIES).map(([k,c])=>`<button data-k="${k}">${c.short}</button>`).join("");
-cityBar.onclick=e=>{const b=e.target.closest("button");if(b)setCity(b.dataset.k);};
+cityBar.onclick=e=>{const b=e.target.closest("button");if(!b)return;setCity(b.dataset.k);if(!DEMO)post("api/config",{city:b.dataset.k}).catch(()=>{});};
 
-let saved="sf";try{saved=localStorage.getItem("agentTownCity")||"sf";}catch(e){}
-resize();fit();setCity(saved);buildPanel();
-poll();setInterval(poll,12000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
+let saved=null;try{saved=localStorage.getItem("agentTownCity");}catch(e){}
+resize();fit();setCity(saved||"sf");buildPanel();renderQuests();
+poll();setInterval(poll,15000);
+try{const es=new EventSource("events");es.onmessage=()=>poll(true);}catch(e){}document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
 requestAnimationFrame(frame);
 </script>
 </body>
