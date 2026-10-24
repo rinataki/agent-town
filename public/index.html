@@ -703,22 +703,32 @@ function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sit
   const vis=TODOS.filter(t=>!t.done).concat(fin).sort((p,q)=>(p.done-q.done)||String(p.due||"9").localeCompare(String(q.due||"9")));
   const placed=[],taken={},busy=new Set();OVERFLOW=0;
   for(const t of vis){let d=t.area&&slotOf[t.area]?slotOf[t.area]:null,match=null,best=0;
-    for(const a of agents){if(d&&a.d!==d)continue;const sc=similar(a.title,t.title);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
-    if(!match&&d&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;
-    if(!d&&match)d=match.d;
-    if(!d)d=SLOTS.filter(k=>LOTS[k]).sort((p,q)=>(LOTS[q].length-(taken[q]||0))-(LOTS[p].length-(taken[p]||0)))[0];
+    // No repo (or an area that isn't one): a personal todo. It gets its own
+    // corner of town and no citizen comes to build it; it's yours to do.
+    const personal=!d;
+    if(!personal){
+      for(const a of agents){if(a.d!==d)continue;const sc=similar(a.title,t.title);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
+      if(!match&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;}
+    else d=personalSlot(taken);
     const lots=LOTS[d]||[];taken[d]=taken[d]||0;
     const used=new Set([...RESERVED,...placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy)]);
     let lot=lotOf[t.id]&&lots.some(l=>l[0]===lotOf[t.id][0]&&l[1]===lotOf[t.id][1])&&!used.has(lotOf[t.id].join(","))?lotOf[t.id]:lots.find(l=>!used.has(l.join(",")));
     if(!lot){OVERFLOW++;continue;}
     lotOf[t.id]=lot;taken[d]++;if(match&&!t.done)busy.add(match);
     const old=prev.get(t.id);
-    placed.push({isSite:true,id:t.id,t,title:t.title,d,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
+    placed.push({isSite:true,id:t.id,t,title:t.title,d,personal,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
       agent:t.done?null:match,fresh:t.done&&((old&&!old.t.done)||(t.doneAt&&now-Date.parse(t.doneAt)<864e5))});}
   sites=placed;siteById.clear();sites.forEach(st=>siteById.set(st.id,st));
   agents.forEach(a=>a.site=null);sites.forEach(st=>{if(st.agent)st.agent.site=st;});
   CRANE=QUESTS.ground?sites.filter(st=>!st.t.done).sort((p,q)=>(LOTS[q.d]||[]).length-(LOTS[p.d]||[]).length)[0]||null:null;}
 
+// Personal todos go to districts no repo uses first, then the town square
+// (center block), then wherever there's room.
+const PERSONAL="#9c36b5";
+const siteColor=st=>st.personal?PERSONAL:DIST[st.d].color;
+function personalSlot(taken){const free=k=>(LOTS[k]||[]).filter(l=>!RESERVED.has(l.join(","))).length-(taken[k]||0);
+  const open=SLOTS.filter(k=>!DIST[k].name&&free(k)>0);if(open.length)return open[0];
+  if(free("d3")>0)return"d3";return SLOTS.slice().sort((p,q)=>free(q)-free(p))[0];}
 function nearestNode(a,st){let best=null,bd=1e9;for(const key of a.allowed){const n=key.split(",").map(Number),p=nodePos(a,n),dd=Math.hypot(p[0]-st.x,p[1]-st.y);if(dd<bd){bd=dd;best=n;}}return best;}
 // At the node nearest its site, a builder walks over, works a while, and comes back.
 function maybeVisit(a){const st=a.site;if(!st||st.t.done||!siteById.has(st.id)||(a.visitAt||0)>T)return false;
@@ -732,7 +742,7 @@ function tripStep(a,dt,t){const tr=a.trip;
   if(tr.t>=1){tr.t=0;tr.i+=tr.dir;a.x=Q[0];a.y=Q[1];return;}
   a.x=P[0]+(Q[0]-P[0])*tr.t;a.y=P[1]+(Q[1]-P[1])*tr.t;const dx=Q[0]-P[0],dy=Q[1]-P[1];if(dx||dy){a.face=(dx-dy)>=0?1:-1;a.back=(dx+dy)<0;}}
 
-function drawSite(st){const x=st.cx,y=st.cy,c=DIST[st.d].color;
+function drawSite(st){const x=st.cx,y=st.cy,c=siteColor(st);
   if(st.t.done){const h=1.3+hr(x,y,3)*1.5;box(x+.12,y+.12,0,.76,.76,h,c,true);windows(x+.12,y+.12,0,.76,.76,h,"#fdf6e3",{dens:1.4,lit:.25});door(x+.12,y+.12,.76,.76,c);
     box(x+.7,y+.2,h,.04,.04,.7,"#555");poly([[x+.74,y+.2,h+.7],[x+.74,y+.2,h+.45],[x+.74,y+.55,h+.57]],"#ffd43b");
     if(st.fresh){const[a,b]=iso(x+.5,y+.5,h+.9);for(let i=0;i<7;i++){const k=(T*.8+i/7)%1;ctx.fillStyle=NEON[i%NEON.length];ctx.globalAlpha=1-k;ctx.fillRect(a+Math.cos(i*.9)*k*16,b-k*14+Math.sin(i*1.7)*4,2.2,2.2);}ctx.globalAlpha=1;}
@@ -749,7 +759,7 @@ function drawSite(st){const x=st.cx,y=st.cy,c=DIST[st.d].color;
   if(st.overdue){const on=Math.sin(T*6)>0;frustum(x+.7,y+.96,0,.24,.24,.5,.1,on?"#ff6a00":"#b84a00");box(x+.78,y+1.04,.22,.08,.08,.07,"#fff");
     if(on){const[a,b]=iso(x+.82,y+1.08,.6);ctx.fillStyle="rgba(255,120,0,.35)";ctx.beginPath();ctx.arc(a,b,7,0,7);ctx.fill();}}}
 
-function siteMarkers(){for(const st of sites){if(st.t.done)continue;const[sx,sy0]=iso(st.x,st.y,2.1),sy=sy0+Math.sin(T*2+st.cx)*1.5,col=st.overdue?"#e8590c":DIST[st.d].color;
+function siteMarkers(){for(const st of sites){if(st.t.done)continue;const[sx,sy0]=iso(st.x,st.y,2.1),sy=sy0+Math.sin(T*2+st.cx)*1.5,col=st.overdue?"#e8590c":siteColor(st);
   ctx.fillStyle=st.overdue&&Math.sin(T*6)>0?"#fff1e6":"#fff";ctx.strokeStyle=col;ctx.lineWidth=1.3;rr(sx-9,sy-12,18,14,4);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(sx-3,sy+2);ctx.lineTo(sx,sy+6);ctx.lineTo(sx+3,sy+2);ctx.fill();ctx.stroke();ctx.fillRect(sx-3.5,sy+.6,7,2);
   ctx.font="9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=col;ctx.fillText("🚧",sx,sy-5);ctx.textAlign="left";ctx.textBaseline="alphabetic";}}
@@ -902,9 +912,10 @@ function dueText(t){if(!t.due||t.done)return"";const days=Math.round((Date.parse
   return days<0?`<span class="late">${-days}d late</span>`:days===0?`<span class="late">today</span>`:`in ${days}d`;}
 function todosHtml(){const open=sites.filter(st=>!st.t.done),done=sites.filter(st=>st.t.done);
   let h=`<h3><span class="dot" style="background:#a0743f"></span>Construction <span style="color:var(--muted);font-weight:400">${open.length}</span></h3>`;
-  if(!TODOS.length)h+=`<p class="hint">No todos yet. Next: open <b>Break ground</b> in Quests.</p>`;
+  if(open.some(st=>st.personal))h+=`<p class="hint" style="margin:-2px 0 4px"><span class="dot" style="background:${PERSONAL}"></span> personal, just for you · other colors belong to a repo</p>`;
+  if(!TODOS.length)h+=`<p class="hint">No todos yet. Type one above; anything works, code or not. Pick a repo only if it belongs to one.</p>`;
   else if(!open.length)h+=`<p class="hint">All caught up. Every lot is built.</p>`;
-  const row=(st,right)=>`<div class="row${sel===st?" sel":""}" data-site="${esc(st.id)}"><span class="dot" style="background:${DIST[st.d].color}"></span><span class="t">${esc(st.t.title)}</span><span class="s">${right}</span></div>`;
+  const row=(st,right)=>`<div class="row${sel===st?" sel":""}" data-site="${esc(st.id)}"><span class="dot" style="background:${siteColor(st)}" title="${st.personal?"Personal":esc(DIST[st.d].name||"")}"></span><span class="t">${esc(st.t.title)}</span><span class="s">${right}</span></div>`;
   for(const st of open)h+=row(st,dueText(st.t));
   if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more waiting for an empty lot.</p>`;
   if(done.length){h+=`<h3><span class="dot" style="background:#2f9e44"></span>Finished this week <span style="color:var(--muted);font-weight:400">${done.length}</span></h3>`;for(const st of done)h+=row(st,"✓");}
@@ -912,7 +923,7 @@ function todosHtml(){const open=sites.filter(st=>!st.t.done),done=sites.filter(s
 function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.overdue?"#e8590c":"#a0743f";
   cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>${t.done?"Finished":st.overdue?"Overdue":"Under construction"}</span>
   <h2>${esc(t.title)}</h2><dl>
-  <dt>Neighborhood</dt><dd><span class="dot" style="background:${D.color}"></span> ${esc(D.name||t.area||"town")}</dd>
+  <dt>${st.personal?"For":"Neighborhood"}</dt><dd><span class="dot" style="background:${siteColor(st)}"></span> ${st.personal?"You (personal)":esc(D.name)}</dd>
   ${t.due?`<dt>Due</dt><dd>${esc(t.due)}${st.overdue?" · overdue":""}</dd>`:""}
   <dt>From</dt><dd>${esc(t.source||"todos")}</dd>
   ${st.agent?`<dt>Builder</dt><dd>${esc(st.agent.title)}</dd>`:""}</dl>
@@ -924,7 +935,7 @@ function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.ov
 
 const AT=document.getElementById("addTodo"),atArea=document.getElementById("atArea");let atKey="";
 function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|");if(key===atKey)return;atKey=key;const cur=atArea.value;
-  atArea.innerHTML=`<option value="">Anywhere</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
+  atArea.innerHTML=`<option value="">Personal</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
 AT.onsubmit=e=>{e.preventDefault();const title=document.getElementById("atTitle").value.trim();if(!title)return;const area=atArea.value||null;
   if(DEMO){TODOS.push({id:"local-"+Date.now(),title,area,done:false,source:"demo"});applySites(TODOS);buildPanel();document.getElementById("atTitle").value="";return;}
   post("api/todo/add",{title,area}).then(r=>{if(r.ok){document.getElementById("atTitle").value="";poll(true);}});};

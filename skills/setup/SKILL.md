@@ -41,7 +41,7 @@ Ask where their todos live. Offer: **Type them in directly** (recommended defaul
   {"id": "<stable id from the source>", "title": "<short title>", "area": "<repo name it relates to, or null>", "due": "YYYY-MM-DD or null", "done": false, "source": "notion", "link": "<url or null>"}
   ```
 
-  Set `area` to a watched repo's folder name when the item clearly belongs to that project; otherwise null. Write the array to a temp file and run `agent-town todos import <file>`; this replaces earlier items from that same source only. Then remember the source so `/agent-town:town refresh` can repeat it:
+  Set `area` to a watched repo's folder name only when the item clearly belongs to that project. Leave it null for everything else, including non-code tasks; those become the user's personal todos. Write the array to a temp file and run `agent-town todos import <file>`; this replaces earlier items from that same source only. Then remember the source so `/agent-town:town refresh` can repeat it:
 
   ```bash
   agent-town config set todoSource '{"type":"notion","hint":"<database name, filter or query you used>"}'

@@ -47,13 +47,13 @@ Copy a link, click anywhere on the town, and press **⌘V** (Ctrl+V). Add an opt
 
 ### Todos
 
-Each open todo is a construction site in its neighborhood. Overdue ones get a flashing cone. Mark one done and the site becomes a finished building. When a todo matches a worktree (same repo, or a similar branch name), that citizen walks over and helps build.
+Each open todo is a construction site. Todos don't need a repo: anything without one (errands, calls, a dentist appointment) is a **personal** todo, shown in purple in its own corner of town, and it's yours to build. A todo tagged with a repo goes into that repo's neighborhood. Overdue ones get a flashing cone. Mark one done and the site becomes a finished building. When a repo todo matches a worktree (similar branch name, or otherwise someone active in that repo), that citizen walks over and helps build.
 
 Add todos however you like:
 
 - Type into **Add a todo** in the side panel.
 - `agent-town todos add Fix login @my-app due:2026-11-01`
-- Edit `~/.agent-town/TODO.md` in any editor. It's a plain checklist (`- [ ] item @repo due:YYYY-MM-DD`).
+- Edit `~/.agent-town/TODO.md` in any editor. It's a plain checklist (`- [ ] item due:YYYY-MM-DD`, add `@repo` only if it belongs to one).
 - Import from Notion, Linear, Things and more with the Claude Code plugin (below).
 
 ### Quests
