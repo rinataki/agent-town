@@ -27,6 +27,7 @@ Usage
   agent-town todos import <file|->   replace todos from one source with a JSON array
   agent-town hooks on|off|status     let Claude Code hooks report live status (plugin only)
   agent-town autostart on|off        start the town quietly when you log in
+  agent-town app install|uninstall   (macOS) build Agent Town.app: its own window and Dock icon
 
   dir         A repo (or any folder inside one), or a folder whose
               subfolders are repos. Defaults to your config, the current
@@ -255,11 +256,69 @@ function autostart(argv) {
   } else console.log(fs.existsSync(file) ? `on (${file})` : "off");
 }
 
+// Build the native Mac app from mac/AgentTown.swift with the Swift compiler
+// from Xcode's command line tools, and put it in /Applications.
+function app(argv) {
+  const sub = argv[0];
+  if (process.platform !== "darwin") die("The Agent Town app is macOS-only. In Chrome or Edge, open the town and choose Install from the address bar menu instead.", 1);
+  const { execFileSync } = require("node:child_process");
+  const root = path.join(__dirname, "..");
+  const sysApps = "/Applications";
+  const userApps = path.join(os.homedir(), "Applications");
+  const canWrite = (d) => { try { fs.accessSync(d, fs.constants.W_OK); return true; } catch { return false; } };
+  const existing = [sysApps, userApps].map((d) => path.join(d, "Agent Town.app")).find((p) => fs.existsSync(p));
+  if (sub === "uninstall") {
+    if (!existing) { console.log("Agent Town.app isn't installed."); return; }
+    fs.rmSync(existing, { recursive: true, force: true });
+    console.log(`Removed ${existing}. Your town data in ${H.home()} is untouched.`);
+    return;
+  }
+  if (sub !== "install") die("Usage: agent-town app install|uninstall");
+  try { execFileSync("xcrun", ["--find", "swiftc"], { stdio: "ignore" }); } catch { die("Building the app needs Apple's command line tools. Run: xcode-select --install", 1); }
+  const destDir = canWrite(sysApps) ? sysApps : (fs.mkdirSync(userApps, { recursive: true }), userApps);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "agent-town-app-"));
+  const bundle = path.join(tmp, "Agent Town.app");
+  const contents = path.join(bundle, "Contents");
+  fs.mkdirSync(path.join(contents, "MacOS"), { recursive: true });
+  fs.mkdirSync(path.join(contents, "Resources"), { recursive: true });
+  console.log("Building Agent Town.app (this takes about a minute)…");
+  execFileSync("xcrun", ["swiftc", "-O", path.join(root, "mac", "AgentTown.swift"), "-o", path.join(contents, "MacOS", "AgentTown")], { stdio: "inherit" });
+  fs.copyFileSync(path.join(root, "mac", "AppIcon.icns"), path.join(contents, "Resources", "AppIcon.icns"));
+  const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
+  fs.writeFileSync(path.join(contents, "Info.plist"), `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleName</key><string>Agent Town</string>
+  <key>CFBundleDisplayName</key><string>Agent Town</string>
+  <key>CFBundleIdentifier</key><string>dev.agent-town.app</string>
+  <key>CFBundleExecutable</key><string>AgentTown</string>
+  <key>CFBundleIconFile</key><string>AppIcon</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleShortVersionString</key><string>${esc(pkg.version)}</string>
+  <key>CFBundleVersion</key><string>${esc(pkg.version)}</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
+  <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+  <key>AgentTownNode</key><string>${esc(process.execPath)}</string>
+  <key>AgentTownCLI</key><string>${esc(path.resolve(__filename))}</string>
+</dict></plist>
+`);
+  try { execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle], { stdio: "ignore" }); } catch {}
+  const dest = path.join(destDir, "Agent Town.app");
+  if (existing && existing !== dest) fs.rmSync(existing, { recursive: true, force: true });
+  fs.rmSync(dest, { recursive: true, force: true });
+  fs.renameSync(bundle, dest);
+  fs.rmSync(tmp, { recursive: true, force: true });
+  if (/[\\/]_npx[\\/]/.test(__filename)) console.log("Note: this copy runs from the npx cache, which can be cleared. Install with `npm i -g agent-town` first so the app keeps working.");
+  console.log(`Installed ${dest}\nOpen it from Launchpad, Spotlight or Finder, and keep it in the Dock. Quitting the app closes the town.`);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("-h") || argv.includes("--help")) { console.log(HELP); return; }
   if (argv.includes("-v") || argv.includes("--version")) { console.log(pkg.version); return; }
-  const cmds = { stop, scan, config, todos, hooks, autostart };
+  const cmds = { stop, scan, config, todos, hooks, autostart, app };
   if (cmds[argv[0]]) return cmds[argv[0]](argv.slice(1));
   return serve(argv);
 }

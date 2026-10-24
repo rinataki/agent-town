@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Agent Town</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-32.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="theme-color" content="#f7f5f1">
+<meta name="apple-mobile-web-app-title" content="Agent Town">
 <style>
 @font-face{font-family:Silkscreen;font-weight:400;font-display:swap;src:url(fonts/silkscreen-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Silkscreen;font-weight:700;font-display:swap;src:url(fonts/silkscreen-latin-700-normal.woff2) format("woff2")}
@@ -834,6 +839,9 @@ PK.querySelector("form").onsubmit=e=>{e.preventDefault();if(!pkUrl)return;const 
 document.addEventListener("paste",e=>{const t=e.target;if(t&&(t.closest&&t.closest("input,textarea,select,[contenteditable]")))return;
   const d=e.clipboardData;if(!d)return;const raw=(d.getData("text/uri-list")||d.getData("text/plain")||"").split(/\r?\n/).find(s=>s&&!s.startsWith("#"));
   const url=normUrl(raw);if(!url)return;e.preventDefault();openPark(url,sel&&!sel.isSite&&!sel.isLib?sel.repo:"general");});
+// The Mac app sends ⌘V here; returns true when it was a link we parked.
+window.agentTownPaste=text=>{const a=document.activeElement;if(a&&a.closest&&a.closest("input,textarea,select,[contenteditable]"))return false;
+  const url=normUrl((String(text||"").split(/\r?\n/)[0]||""));if(!url)return false;openPark(url,sel&&!sel.isSite&&!sel.isLib?sel.repo:"general");return true;};
 function patchLink(id,patch){const l=LINKS.find(x=>x.id===id);if(l)Object.assign(l,patch);
   if(patch.archived)LINKS=LINKS.filter(x=>x.id!==id);refreshLinks();
   if(!localOnly())fetch("api/links/"+encodeURIComponent(id),{method:"PATCH",headers:{"Content-Type":"application/json","X-Agent-Town":"1"},body:JSON.stringify(patch)}).then(()=>poll(true)).catch(()=>{});}
@@ -872,7 +880,8 @@ document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closes
 
 let closing=false;
 document.getElementById("bClose").onclick=()=>{if(!confirm("Close the town? It stops running until you open it again. Nothing is lost."))return;
-  closing=true;post("api/shutdown",{}).catch(()=>{}).finally(()=>{document.getElementById("closed").style.display="grid";});};
+  closing=true;post("api/shutdown",{}).catch(()=>{}).finally(()=>{document.getElementById("closed").style.display="grid";
+    try{window.webkit.messageHandlers.agentTown.postMessage("closed");}catch(e){}});};
 // ---------- quest board ----------
 const QB=document.getElementById("quests");let openQ=null,qKey="";
 const QUEST_DEFS=[

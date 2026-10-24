@@ -38,6 +38,13 @@ npx agent-town --demo        # fake data, safe for screenshots
 
 The page updates live: citizens arrive when you `git worktree add` and leave when you remove one.
 
+### Its own window
+
+So the town doesn't get lost among your browser tabs:
+
+- **macOS:** `agent-town app install` builds **Agent Town.app** (a small native window, about 100 lines of Swift, compiled on your Mac with Apple's command line tools) and puts it in Applications. Opening it starts the town; quitting it closes the town. Keep it in the Dock. Remove it with `agent-town app uninstall`.
+- **Any browser:** the page can be installed as an app. In Chrome or Edge choose **Install** from the address bar or menu; in Safari choose **File → Add to Dock**.
+
 ### Parked tabs
 
 Copy a link, click anywhere on the town, and press **⌘V** (Ctrl+V). Add an optional note ("why I saved this") and pick a neighborhood. The tab goes on that neighborhood's library shelf, or on the General library's.
@@ -83,6 +90,7 @@ agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
 agent-town todos import <file>   replace todos from one source with a JSON array
 agent-town hooks on|off          live status from Claude Code (needs the plugin)
 agent-town autostart on|off      start quietly at login (macOS, Linux, Windows)
+agent-town app install           (macOS) Agent Town.app with its own window and Dock icon
 ```
 
 | Flag         | Default | Description                                    |
@@ -150,7 +158,7 @@ npm start           # current repo
 npm test
 ```
 
-The whole city is one HTML file with a canvas, `public/index.html`, with no build step. The CLI is in `bin/`, data collection and the server are in `lib/`, and the plugin is `.claude-plugin/`, `commands/`, `skills/` and `hooks/`.
+Icons are drawn as pixel art by `node tools/make-icons.js` (then `iconutil -c icns mac/AppIcon.iconset -o mac/AppIcon.icns`). The whole city is one HTML file with a canvas, `public/index.html`, with no build step. The CLI is in `bin/`, data collection and the server are in `lib/`, and the plugin is `.claude-plugin/`, `commands/`, `skills/` and `hooks/`.
 
 ## License
 

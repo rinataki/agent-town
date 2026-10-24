@@ -9,7 +9,9 @@
   "files": [
     "bin",
     "lib",
-    "public"
+    "public",
+    "mac/AgentTown.swift",
+    "mac/AppIcon.icns"
   ],
   "scripts": {
     "start": "node bin/agent-town.js --foreground",
