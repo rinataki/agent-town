@@ -557,7 +557,8 @@ function updateSub(){const n=agents.length;let s=LOAD?STEP_TEXT(LOAD):loaded?`${
 function nbrs(i,j){const n=[];if(i>0)n.push([i-1,j]);if(i<3)n.push([i+1,j]);if(j>0)n.push([i,j-1]);if(j<3)n.push([i,j+1]);return n;}
 function pickNext(a,at,prev){let c=nbrs(at[0],at[1]);if(prev&&c.length>1)c=c.filter(n=>n[0]!==prev[0]||n[1]!==prev[1]);
   if(a.homing){if(a.allowed.has(at[0]+","+at[1]))a.homing=false;else{const hn=[...a.allowed].map(k=>k.split(",").map(Number));
-    const dist=n=>Math.min(...hn.map(h=>Math.abs(n[0]-h[0])+Math.abs(n[1]-h[1])));return c.slice().sort((p,q)=>dist(p)-dist(q))[0];}}
+    const dist=n=>Math.min(...hn.map(h=>Math.abs(n[0]-h[0])+Math.abs(n[1]-h[1])));const best=Math.min(...c.map(dist));
+    const ok=c.filter(n=>dist(n)===best);return ok[Math.floor(Math.random()*ok.length)];}}
   if(a.site&&!a.site.t.done&&Math.random()<.6){const g=nearestNode(a,a.site);if(g){const dist=n=>Math.abs(n[0]-g[0])+Math.abs(n[1]-g[1]);return c.slice().sort((p,q)=>dist(p)-dist(q))[0];}}
   const home=c.filter(n=>a.allowed.has(n[0]+","+n[1]));const pool=(home.length&&Math.random()<.88)?home:c;return pool[Math.floor(Math.random()*pool.length)];}
 const sg=(i,s)=>i===0?1:i===3?-1:s;
@@ -898,9 +899,13 @@ document.getElementById("bClose").onclick=()=>{if(!confirm("Close the town? It s
 // home to their neighborhood.
 const BUS={on:false,s:0,x:NX[0],y:NX[0],ax:true,pause:0,leaveAt:0};
 const BUS_ROUTE=[[0,0],[1,0],[2,0],[3,0],[3,1],[3,2],[3,3],[2,3],[1,3],[0,3],[0,2],[0,1]];
-const ARRIVE=[];let arriveT=0,lastRepo=null;
-function queueArrival(a){a.hidden=true;ARRIVE.push(a);BUS.on=true;}
-function updBus(dt){if(!BUS.on)return;
+const ARRIVE=[],POPS=[],RIDERS=6,riders={};let arriveT=0,lastRepo=null;
+// A few citizens per repo ride the bus; the rest pop into their
+// neighborhood on their own, staggered, so nobody forms a conga line.
+function queueArrival(a){a.hidden=true;riders[a.repo]=(riders[a.repo]||0)+1;
+  if(riders[a.repo]<=RIDERS){ARRIVE.push(a);BUS.on=true;}else{a.popAt=T+1+Math.random()*5;POPS.push(a);}}
+function updPops(){for(let i=POPS.length-1;i>=0;i--){const a=POPS[i];if(T>=a.popAt){a.hidden=false;a.drop=50;a.popAt=0;POPS.splice(i,1);}}}
+function updBus(dt){updPops();if(!BUS.on)return;
   if(BUS.pause>0)BUS.pause-=dt;else BUS.s=(BUS.s+dt*.32)%BUS_ROUTE.length;
   const i=Math.floor(BUS.s),f=BUS.s-i,A=BUS_ROUTE[i],B=BUS_ROUTE[(i+1)%BUS_ROUTE.length];
   BUS.x=NX[A[0]]+(NX[B[0]]-NX[A[0]])*f+.45;BUS.y=NX[A[1]]+(NX[B[1]]-NX[A[1]])*f+.45;BUS.ax=A[1]===B[1];
@@ -908,8 +913,8 @@ function updBus(dt){if(!BUS.on)return;
       if(lastRepo!==null&&a.repo!==lastRepo){lastRepo=a.repo;arriveT=.45;BUS.pause=.45;return;}
       ARRIVE.shift();lastRepo=a.repo;BUS.pause=Math.max(BUS.pause,.12);
       const n=[Math.round((BUS.x-NX[0])/9),Math.round((BUS.y-NX[0])/9)].map(v=>Math.max(0,Math.min(3,v)));
-      a.from=n;a.homing=!a.allowed.has(n[0]+","+n[1]);a.to=pickNext(a,n,null);a.t=0;a.pause=0;a.hidden=false;a.drop=8;[a.x,a.y]=nodePos(a,n);
-      arriveT=ARRIVE.length>40?.03:.08;if(!ARRIVE.length)BUS.leaveAt=T+2.5;}}
+      a.from=n;a.homing=!a.allowed.has(n[0]+","+n[1]);a.to=pickNext(a,n,null);a.t=0;a.pause=.2+Math.random()*1.6;a.hidden=false;a.drop=8;[a.x,a.y]=nodePos(a,n);
+      arriveT=.18+Math.random()*.2;if(!ARRIVE.length)BUS.leaveAt=T+2.5;}}
   else if(loaded&&!LOAD&&BUS.leaveAt&&T>BUS.leaveAt){BUS.on=false;BUS.leaveAt=0;}}
 function drawBus(){const w=BUS.ax?1.5:.7,d=BUS.ax?.7:1.5,x=BUS.x-w/2,y=BUS.y-d/2,C="#f59f00";
   box(x,y,0,w,d,.16,"#26262b");box(x,y,.16,w,d,.62,C);
