@@ -55,6 +55,11 @@ aside h3{font:700 11px Silkscreen,monospace;margin:18px 0 6px;display:flex;align
 .hint{color:var(--muted);font-size:11px;margin-top:6px}
 #banner{position:absolute;left:50%;top:64px;transform:translateX(-50%);background:#fff4d6;color:#5c4400;border:1px solid #f0d58a;border-radius:10px;padding:7px 12px;font-size:12px;display:none;width:max-content;max-width:calc(100% - 32px);text-align:center}
 #banner code{background:rgba(0,0,0,.06)}
+#upd{position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:4;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-left:4px solid #2f9e44;border-radius:10px;padding:7px 8px 7px 12px;font-size:12px;display:none;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 32px);box-shadow:0 8px 30px rgba(0,0,0,.08)}
+#upd .t{min-width:0}#upd .t b{font-weight:600}#upd .q{color:var(--muted)}#upd button{font-size:12px;padding:4px 10px;white-space:nowrap}#upd button.primary{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#upd.warn{border-left-color:#e8590c}#upd code{user-select:all}
+#restarting{position:fixed;inset:0;background:var(--bg);display:none;place-items:center;text-align:center;z-index:12;padding:16px}#restarting p{color:var(--muted);margin:8px 0}
+#ver a{color:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
 #privacy{position:absolute;right:16px;bottom:16px;font-size:11px;color:var(--muted);background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 10px;pointer-events:none}
 #quests{position:absolute;right:16px;bottom:48px;width:310px;max-width:calc(100% - 32px);background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.08);overflow:hidden}
 #qhead{display:flex;align-items:center;gap:8px;padding:9px 12px;font:700 11px Silkscreen,monospace;cursor:pointer;user-select:none}
@@ -133,6 +138,8 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   </div>
   <div id="card"><button class="x" id="cx">×</button><div id="cardBody"></div></div>
   <div id="banner"></div>
+  <div id="upd"></div>
+  <div id="restarting"><div><div class="px" style="font-size:14px">UPDATING YOUR TOWN</div><p id="rsMsg">Restarting on the new version…</p></div></div>
   <div id="quests" class="min"><div id="qhead"></div><div id="qlist"></div></div>
   <div id="park"><form autocomplete="off"><div class="px">PARK A TAB</div><div id="pkUrl"></div>
     <input id="pkNote" maxlength="300" placeholder="Why I saved this (optional)"><select id="pkHood" title="Neighborhood"></select>
@@ -147,6 +154,7 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   <div class="hint">Drag to pan · scroll to zoom · click a citizen, a building or a neighborhood · 3D to look around</div>
   <form id="addTodo" autocomplete="off"><input id="atTitle" placeholder="Add a todo… (it becomes a construction site)" maxlength="200"><select id="atArea" title="Neighborhood"></select><button>Add</button></form>
   <div id="list"></div>
+  <div id="ver" class="hint" style="margin-top:24px"></div>
 </aside>
 <script>
 // Citizens arrive from /data.json, which the page polls (see poll() below).
@@ -894,7 +902,7 @@ function patchLink(id,patch){const l=LINKS.find(x=>x.id===id);if(l)Object.assign
   if(patch.archived)LINKS=LINKS.filter(x=>x.id!==id);refreshLinks();
   if(!localOnly())fetch("api/links/"+encodeURIComponent(id),{method:"PATCH",headers:{"Content-Type":"application/json","X-Agent-Town":"1"},body:JSON.stringify(patch)}).then(()=>poll(true)).catch(()=>{});}
 function refreshLinks(){placeLibraries();applySites(TODOS);buildPanel();if(sel&&sel.isLib){const L=libById.get(sel.id);L?select(L,false):select(null);}}
-let toastT=null;function toast(s){const el=document.getElementById("toast");el.textContent=s;el.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>el.style.opacity=0,1800);}
+let toastT=null;function toast(s,ms=1800){const el=document.getElementById("toast");el.textContent=s;el.style.opacity=1;clearTimeout(toastT);toastT=setTimeout(()=>el.style.opacity=0,ms);}
 
 // Drag a parked tab (from the panel or a library card) onto any neighborhood.
 let dropSlot=undefined;
@@ -1088,7 +1096,48 @@ function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
   if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
   if(first&&(!QUEST_DEFS.every(x=>QUESTS[x.k]))&&d.sample!=="demo"&&innerWidth>760)QB.classList.remove("min");
-  LINKS=d.links||[];INFO.linksEver=d.linksEver||LINKS.length;placeLibraries();applySites(d.todos);renderBanner(d);renderQuests();}
+  LINKS=d.links||[];INFO.linksEver=d.linksEver||LINKS.length;placeLibraries();applySites(d.todos);renderBanner(d);renderQuests();renderUpdate(d);}
+
+// ---------- updates ----------
+// The server checks once a day (git clones ask GitHub, npm installs ask npm)
+// and tells us here. Update installs it and restarts the town in place.
+let UPD=null,VERSION=null,updBusy=false;
+function renderUpdate(d){UPD=d.update||null;const el=document.getElementById("upd");
+  if(d.version&&d.version!==VERSION){VERSION=d.version;let seen=null;try{seen=localStorage.getItem("agentTownVersion");localStorage.setItem("agentTownVersion",VERSION);}catch(e){}
+    if(seen&&seen!==VERSION)setTimeout(()=>toast(`Agent Town updated to ${VERSION} ✓`,3500),800);}
+  const ver=document.getElementById("ver");ver.innerHTML=`Agent Town ${esc(VERSION||"")}${UPD?` · <a id="chkUpd">Check for updates</a>`:""}`;const ck=document.getElementById("chkUpd");if(ck)ck.onclick=checkUpdates;
+  if(updBusy)return;const u=UPD;let dis=null;try{dis=localStorage.getItem("agentTownUpdLater");}catch(e){}
+  let h="",warn=false;
+  if(u&&d.restartNeeded)h=`<span class="t">A newer Agent Town is installed. <span class="q">Restart the town to use it.</span></span><button class="primary" data-u="restart">Restart</button>`;
+  else if(u&&u.available&&dis!==String(u.id)){
+    const what=u.kind==="git"?`<b>${u.behind} update${u.behind>1?"s":""} ready</b>${u.summary?` <span class="q">· “${esc(u.summary.length>60?u.summary.slice(0,59)+"…":u.summary)}”</span>`:""}`:`<b>Agent Town ${esc(u.latest)} is out</b> <span class="q">· you have ${esc(u.current)}</span>`;
+    if(u.note){warn=true;h=`<span class="t">${what}<br><span class="q">${esc(u.note).replace(/`([^`]+)`/g,"<code>$1</code>")}</span></span><button data-u="later">OK</button>`;}
+    else if(u.canApply)h=`<span class="t">${what}</span><button class="primary" data-u="apply">Update</button><button data-u="later">Later</button>`;
+    else h=`<span class="t">${what}<br><span class="q">Run <code>${esc(u.how)}</code></span></span><button data-u="copy">Copy</button><button data-u="later">Later</button>`;}
+  el.innerHTML=h;el.classList.toggle("warn",warn);el.style.display=h?"flex":"none";
+  const b=document.getElementById("banner");el.style.top=(b.style.display==="block"?b.offsetTop+b.offsetHeight+8:64)+"px";}
+document.getElementById("upd").onclick=e=>{const b=e.target.closest("[data-u]");if(!b)return;const a=b.dataset.u,u=UPD||{};
+  if(a==="later"){try{localStorage.setItem("agentTownUpdLater",String(u.id));}catch(x){}document.getElementById("upd").style.display="none";}
+  else if(a==="copy"){(navigator.clipboard?navigator.clipboard.writeText(u.how):Promise.reject()).then(()=>toast("Copied. Paste it in a terminal"),()=>toast(u.how,4000));}
+  else if(a==="restart")restartTown();
+  else if(a==="apply"){updBusy=true;b.disabled=true;b.textContent="Updating…";
+    post("api/update",{action:"apply"}).then(r=>{
+      if(r.restarting)return restartTown(true);updBusy=false;
+      if(r.ok){toast(r.already?"Already up to date":"Updated",2500);poll(true);return;}
+      const el=document.getElementById("upd");el.classList.add("warn");el.innerHTML=`<span class="t"><b>Didn't update.</b> <span class="q">${esc(r.error||"Something went wrong.").replace(/`([^`]+)`/g,"<code>$1</code>")}</span></span><button data-u="later">OK</button>`;
+    }).catch(()=>{updBusy=false;b.disabled=false;b.textContent="Update";toast("Couldn't reach the town server");});}};
+// Wait for the town to come back as a new process, then reload the page.
+async function restartTown(already){const ov=document.getElementById("restarting"),msg=document.getElementById("rsMsg");ov.style.display="grid";updBusy=true;
+  const ping=()=>fetch("api/ping",{cache:"no-store"}).then(r=>r.json()).catch(()=>null);const before=await ping();
+  if(!already){const r=await post("api/restart",{}).catch(()=>null);if(!r||!r.restarting){msg.innerHTML="This town can't restart itself. Close it and run <code>agent-town</code> again.";return;}}
+  for(let i=0;i<60;i++){await new Promise(r=>setTimeout(r,500));const p=await ping();if(p&&(!before||p.pid!==before.pid)){location.reload();return;}}
+  msg.innerHTML="It's taking a while. Run <code>agent-town</code> in a terminal to open it again.";}
+// Also called from the Mac app's "Check for Updates…" menu item.
+async function checkUpdates(){if(DEMO&&!UPD){toast("Updates aren't checked in the demo town",2500);return;}toast("Checking for updates…",8000);
+  try{const s=await post("api/update",{action:"check"});try{localStorage.removeItem("agentTownUpdLater");}catch(e){}
+    if(s.error)toast(s.error,4500);else if(s.available){toast("An update is ready",2000);poll(true);}else toast(s.note||`You're up to date (${s.current})`,s.note?5000:2500);}
+  catch(e){toast("Couldn't reach the town server",2500);}}
+window.agentTownCheckUpdates=()=>{checkUpdates();return true;};
 
 // ---------- side panel ----------
 function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const known=loaded&&!LOAD;
