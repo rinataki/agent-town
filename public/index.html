@@ -25,25 +25,44 @@ canvas.drag{cursor:grabbing}
 #title{position:absolute;left:20px;top:16px;pointer-events:none}
 #title h1{margin:0;font:700 22px Silkscreen,monospace}
 #title p{margin:2px 0 0;color:var(--muted);font-size:12px}
-#tools{flex-wrap:wrap;justify-content:flex-end}
-#tools{position:absolute;right:16px;top:16px;display:flex;gap:6px}
+/* Header: one floating bar. City, jump search, 3D, recenter, settings. */
+#tools{position:absolute;left:50%;top:14px;transform:translateX(-50%);z-index:8;display:flex;align-items:center;gap:2px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:4px;box-shadow:0 4px 18px rgba(0,0,0,.07)}
+#tools>button,#settingsWrap>button,#citySel{border-color:transparent;background:none;height:32px;padding:0 10px;display:inline-flex;align-items:center;gap:6px}
+#tools>button:hover,#settingsWrap>button:hover,#citySel:hover{background:var(--hover)}
+#tools svg{display:block}
+#citySel{font:inherit;color:var(--ink);border-radius:8px;cursor:pointer;appearance:none;-webkit-appearance:none;padding-right:22px;background:none url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%238a817a'/%3E%3C/svg%3E") no-repeat right 8px center}
+#jumpWrap{position:relative;margin:0 4px}
+#jump{width:270px;height:32px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:0 44px 0 28px;outline:0;transition:border-color 120ms cubic-bezier(.2,0,0,1),width 0s}
+#jump:focus{border-color:var(--ink)}
+#jumpWrap .ico{position:absolute;left:9px;top:9px;color:var(--muted);pointer-events:none}
+#jumpWrap kbd{position:absolute;right:8px;top:8px;font:600 10px system-ui;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:0 4px;pointer-events:none}
+#jumpList{position:absolute;left:0;right:0;top:calc(100% + 6px);background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:6px;display:none;max-height:320px;overflow:auto}
+#jumpList.open{display:block;animation:popIn 120ms cubic-bezier(.2,0,0,1)}
+#jumpList .opt{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:8px;cursor:pointer}
+#jumpList .opt[aria-selected=true]{background:var(--hover)}
+#jumpList .opt .t{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#jumpList .opt .s{font-size:11px;color:var(--muted)}
+#jumpList .empty{padding:8px;color:var(--muted);font-size:12px}
+@keyframes popIn{from{opacity:0;transform:translateY(-4px)}}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 button:hover{background:var(--hover)}
 button.on{border-color:var(--ink)}
 /* Settings: secondary display preferences live here, not in the main toolbar. */
 #settingsWrap{position:relative}
-#settingsMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:12px;opacity:0;transform:translateY(-4px);visibility:hidden;pointer-events:none;transition:opacity 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),visibility 0s linear 120ms}
+#settingsMenu{position:absolute;right:-4px;top:calc(100% + 10px);z-index:9;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:12px;opacity:0;transform:translateY(-4px);visibility:hidden;pointer-events:none;transition:opacity 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),visibility 0s linear 120ms}
 #settingsMenu.open{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition-delay:0s}
 #settingsMenu .px{font-size:10px;color:var(--muted);margin-bottom:8px}
-#settingsMenu label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+#settingsMenu label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;margin-bottom:10px}
+#settingsMenu hr{border:0;border-top:1px solid var(--line);margin:4px -12px 8px}
+#bClose{width:100%;text-align:left;border:0;background:none;color:#c92a2a;padding:6px 0}#bClose:hover{background:none;text-decoration:underline}
 #settingsMenu input{margin:2px 0 0;accent-color:var(--ink)}
 #settingsMenu small{display:block;color:var(--muted);margin-top:2px;line-height:1.35}
 @media (prefers-reduced-motion:reduce){#settingsMenu{transition:none;transform:none}}
-@media (max-width:760px){#settingsMenu{top:auto;bottom:calc(100% + 6px);transform:translateY(4px)}}
+
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px}
 .seg button{border:0;border-radius:8px;padding:5px 10px;font:700 10px Silkscreen,monospace;background:none}
 .seg button.on{background:var(--ink);color:var(--bg)}
-#card{position:absolute;left:16px;bottom:16px;width:320px;max-width:calc(100% - 32px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.08);display:none}
+#card{position:absolute;left:16px;bottom:66px;width:320px;max-width:calc(100% - 32px);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:0 8px 30px rgba(0,0,0,.08);display:none}
 #card h2{margin:4px 0 8px;font-size:15px;font-weight:600}
 #card dl{display:grid;grid-template-columns:90px 1fr;gap:3px 8px;margin:0 0 12px;font-size:12px}
 #card dt{color:var(--muted)}#card dd{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -54,6 +73,75 @@ button.on{border-color:var(--ink)}
 .dot{width:8px;height:8px;border-radius:2px;display:inline-block;flex:none}
 aside{width:330px;flex:none;background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 16px 30px}
 aside h3{font:700 11px Silkscreen,monospace;margin:18px 0 6px;display:flex;align-items:center;gap:7px}
+/* Right panel: town-style neighborhood cards with citizen faces. */
+.pstat{display:flex;align-items:center;gap:10px;margin:0 2px 6px}
+.pstat .px{font-size:10px;color:var(--muted);white-space:nowrap}
+.strip{display:flex;height:6px;border-radius:99px;overflow:hidden;gap:2px;flex:1;background:var(--chip)}
+.strip i{transition:flex-grow 240ms cubic-bezier(.2,0,0,1)}
+.legend{display:flex;flex-wrap:wrap;gap:3px 11px;font-size:11.5px;color:var(--muted);margin:0 2px 14px}
+.legend span{display:flex;align-items:center;gap:4px}.legend b{color:var(--ink)}
+.legend .dot,.needs .dot{border-radius:50%;width:7px;height:7px}
+.needs{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,#d6336c 9%,var(--panel));border:1px solid color-mix(in srgb,#d6336c 30%,var(--panel));border-radius:12px;padding:8px 10px;margin-bottom:14px}
+.needs .tx{flex:1;min-width:0;font-size:12.5px}.needs .tx b{color:#d6336c}
+.needs button{font-size:11.5px;padding:3px 8px}
+.faces{display:flex;flex:none}.faces .face+.face{margin-left:-6px}
+.hood{border:1px solid var(--line);border-radius:12px;margin-bottom:10px;background:var(--panel);position:relative;overflow:hidden;transition:border-color 300ms cubic-bezier(.2,0,0,1),box-shadow 300ms cubic-bezier(.2,0,0,1)}
+.hood:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--c)}
+.hood.flash{border-color:var(--c);box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.hoodH{display:flex;align-items:center;gap:8px;padding:9px 8px 7px 14px}
+.hoodH .nm{border:0;background:none;padding:0;font:650 13px system-ui;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto;cursor:pointer;text-align:left}
+.hoodH .badge{flex:none}
+.hoodH .nm:hover{background:none;text-decoration:underline}
+.hoodH .sp{flex:1}.hoodH .cnt{color:var(--muted);font-size:11.5px;white-space:nowrap}
+.hoodH .fold{border:0;background:none;padding:2px 6px;color:var(--muted);font-size:11px;transition:transform 160ms cubic-bezier(.2,0,0,1)}
+.hood.folded .fold{transform:rotate(-90deg)}
+.badge{font:600 10.5px system-ui;border-radius:99px;padding:1px 7px;color:#d6336c;background:color-mix(in srgb,#d6336c 9%,var(--panel));border:1px solid color-mix(in srgb,#d6336c 30%,var(--panel));white-space:nowrap}
+.bld{width:12px;height:12px;flex:none;display:block}
+.crowd{display:flex;flex-wrap:wrap;gap:4px;padding:0 12px 9px 14px}
+.face{width:28px;height:32px;position:relative;flex:none;border:0;background:none;padding:0;border-radius:8px;cursor:pointer}
+.face:hover{background:none;transform:translateY(-1px)}.face{transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.face.sel{box-shadow:0 0 0 2px var(--ink)}
+.face svg{display:block}
+.face .st{position:absolute;right:-2px;bottom:1px;width:13px;height:13px;border-radius:50%;border:1.5px solid var(--panel);display:grid;place-items:center;font:700 7px system-ui;color:#fff;line-height:1}
+.more{font-size:11.5px;color:var(--muted);align-self:center;padding:0 4px}
+.hbody{display:grid;grid-template-rows:1fr;transition:grid-template-rows 180ms cubic-bezier(.2,0,0,1)}
+.hood.folded .hbody{grid-template-rows:0fr}
+.hbody>div{overflow:hidden;min-height:0}
+.hrows{padding:0 6px 7px 8px}
+.hrows .lab{font:700 9px Silkscreen,monospace;color:var(--muted);padding:3px 8px 1px}
+.hrows .row{padding:5px 8px;font-size:12.5px}
+.hrows .none{color:var(--muted);font-size:12px;padding:3px 8px 2px}
+.trow .t:before{content:"";display:inline-block;width:9px;height:9px;border:1.5px solid var(--muted);border-radius:3px;margin-right:7px;vertical-align:-1px}
+.trow.donerow .t{color:var(--muted)}.trow.donerow .t:before{background:#2f9e44;border-color:#2f9e44}
+.links{margin-top:6px}
+@media (prefers-reduced-motion:reduce){.hood,.hbody,.hoodH .fold,.face,.strip i{transition:none}}
+/* Add todo: a small floating entry point over the town; the form pops up from it. */
+#addSlot{position:absolute;left:16px;bottom:16px;z-index:7}
+#addEntry{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 6px;border:1px solid var(--ink);border-radius:12px;background:var(--ink);color:var(--bg);font-weight:600;box-shadow:0 6px 20px rgba(0,0,0,.15);transition:transform 140ms cubic-bezier(.2,0,0,1),box-shadow 140ms cubic-bezier(.2,0,0,1),opacity 120ms cubic-bezier(.2,0,0,1)}
+#addEntry:hover{background:var(--ink);transform:translateY(-1px);box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#addEntry:active{transform:scale(.97)}
+#addEntry .plus{width:26px;height:26px;border-radius:8px;background:rgba(255,255,255,.14);display:grid;place-items:center;font:500 18px/1 system-ui;transition:transform 160ms cubic-bezier(.2,0,0,1)}
+#addEntry:hover .plus{transform:rotate(90deg)}
+#addEntry kbd{font:600 10px system-ui;opacity:.7;border:1px solid currentColor;border-radius:4px;padding:0 4px}
+#addTodo{position:absolute;left:0;bottom:0;width:340px;max-width:calc(100vw - 32px);background:var(--panel);border:1.5px solid var(--ink);border-radius:14px;padding:12px;box-shadow:0 3px 0 var(--ink),0 16px 40px rgba(0,0,0,.16);transform-origin:20px 100%;transition:opacity 180ms cubic-bezier(.2,0,0,1),transform 180ms cubic-bezier(.2,0,0,1),visibility 0s}
+#addSlot[data-open=false] #addTodo{opacity:0;transform:translateY(8px) scale(.96);visibility:hidden;pointer-events:none;transition:opacity 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),visibility 0s 120ms}
+#addSlot[data-open=true] #addEntry{opacity:0;pointer-events:none}
+#addTodo .lab{font:700 10px Silkscreen,monospace;margin-bottom:6px}
+#atTitle{width:100%;font:500 15px system-ui;border:0;outline:0;background:none;color:var(--ink);padding:2px 0 10px;border-bottom:1px dashed var(--line)}
+#addTodo .where{font-size:11.5px;color:var(--muted);margin:10px 0 6px}
+#atChips{display:flex;flex-wrap:wrap;gap:6px;max-height:132px;overflow:auto}
+#atChips input{position:absolute;opacity:0;pointer-events:none}
+#atChips label{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:99px;padding:4px 10px 4px 7px;font-size:12px;cursor:pointer;transition:background 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+#atChips label:hover{background:var(--hover)}
+#atChips input:checked+label{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#atChips input:focus-visible+label{outline:2px solid var(--ink);outline-offset:2px}
+#addTodo .cbar{display:flex;align-items:center;gap:8px;margin-top:12px}
+#atHint{flex:1;min-width:0;font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#atHint b{color:var(--ink);font-weight:600}
+#atCancel{border:0;background:none;color:var(--muted)}#atCancel:hover{color:var(--ink);background:none}
+#atAdd{background:var(--ink);color:var(--bg);border-color:var(--ink);font-weight:600}
+#atAdd:disabled{opacity:.35;cursor:default}
+#addTodo #todoError{margin:8px 0 0;color:#c92a2a;font-size:12px}
+@media (prefers-reduced-motion:reduce){#addTodo,#addSlot[data-open=false] #addTodo,#addEntry,#addEntry .plus,#atChips label,#jumpList.open{transition:none;animation:none}}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .stat{background:var(--chip);border-radius:10px;padding:8px 10px}
 .stat b{display:block;font:700 18px Silkscreen,monospace}
@@ -120,11 +208,8 @@ button.sm{font-size:11px;padding:3px 8px;border-radius:7px}
 .fav{width:14px;height:14px;border-radius:3px;flex:none;object-fit:contain}
 button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-size:11px;line-height:18px;color:var(--muted)}button.mini:hover{color:#2f9e44;border-color:#2f9e44}
 .libitems{max-height:240px;overflow:auto;margin:0 -6px}.lib-item{display:flex;align-items:center;gap:4px}.lib-item .row{flex:1;min-width:0}.lib-item select{font-size:11px;max-width:84px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink)}
-#addTodo{display:flex;gap:6px;margin:14px 0 2px}
-#addTodo input,#addTodo select{font:inherit;font-size:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:6px 8px;min-width:0}
-#addTodo input{flex:1}#addTodo select{max-width:96px}#addTodo button{padding:6px 10px;font-size:12px}
-@media (max-width:760px){#quests{bottom:auto;top:54px;right:8px;width:250px}#privacy{display:none}#banner{top:auto;bottom:60px}}
-@media (max-width:760px){body{flex-direction:column}#stage{height:62vh;flex:none}aside{width:auto;border-left:0;border-top:1px solid var(--line);flex:1}#title h1{font-size:16px}#tools{top:auto;bottom:16px}}
+@media (max-width:760px){#quests{bottom:auto;top:110px;right:8px;width:250px}#privacy{display:none}#banner{top:auto;bottom:60px}}
+@media (max-width:760px){body{flex-direction:column}#stage{height:62vh;flex:none}aside{width:auto;border-left:0;border-top:1px solid var(--line);flex:1}#title h1{font-size:16px}#tools{left:8px;right:8px;top:60px;transform:none}#jumpWrap{flex:1;min-width:0}#jump{width:100%}#jumpWrap kbd{display:none}}
 /* Arrival feedback never captures the camera or blocks town input. */
 #townActivity{position:absolute;top:116px;left:16px;z-index:7;max-width:min(360px,calc(100% - 32px));padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 20px #0001;display:flex;align-items:center;gap:10px}
 #townActivity[hidden],#taskReceipt[hidden],#deliveryToken[hidden]{display:none}
@@ -149,16 +234,30 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   <div id="taskReceipt" hidden><span id="receiptText" role="status" aria-live="polite" aria-atomic="true"></span><button id="receiptShow">Show me</button><button id="receiptClose" aria-label="Dismiss task confirmation">×</button></div>
   <div id="deliveryToken" hidden aria-hidden="true">✓</div>
   <div id="title"><h1>Agent Town</h1><p id="sub"></p></div>
-  <div id="tools">
-    <div class="seg" id="cities"></div>
-    <button id="bLabels" class="on">Labels</button>
-    <button id="bNames">Names</button>
+  <div id="tools" role="toolbar" aria-label="Town controls">
+    <select id="citySel" aria-label="City"></select>
+    <div id="jumpWrap"><svg class="ico" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="7" cy="7" r="4.6"/><path d="M10.5 10.5L14 14"/></svg>
+      <input id="jump" type="text" role="combobox" aria-expanded="false" aria-controls="jumpList" aria-autocomplete="list" autocomplete="off" placeholder="Jump to a citizen, repo or todo"><kbd>⌘K</kbd>
+      <div id="jumpList" role="listbox" aria-label="Matches"></div></div>
     <button id="b3d" title="Look at the whole town in 3D">3D</button>
-    <button id="bFit">Recenter</button>
-    <div id="settingsWrap"><button id="bSettings" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu">Settings</button>
-      <div id="settingsMenu" role="group" aria-label="Display settings"><div class="px">DISPLAY</div>
-        <label><input type="checkbox" id="setPixels"><span>Pixel art style<small>Draw the town as chunky retro pixels. Off keeps it smooth.</small></span></label></div></div>
-    <button id="bClose" title="Stop the town server. Your data is saved.">Close town</button>
+    <button id="bFit" title="Recenter" aria-label="Recenter"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="4.5"/><path d="M8 1v3M8 12v3M1 8h3M12 8h3"/></svg></button>
+    <div id="settingsWrap"><button id="bSettings" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu" aria-label="Settings" title="Settings"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8" cy="8" r="2.3"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/></svg></button>
+      <div id="settingsMenu" role="group" aria-label="Settings"><div class="px">DISPLAY</div>
+        <label><input type="checkbox" id="setLabels" checked><span>Neighborhood labels<small>Name tags over each neighborhood.</small></span></label>
+        <label><input type="checkbox" id="setNames"><span>Citizen names<small>Show every citizen's branch above them.</small></span></label>
+        <label><input type="checkbox" id="setPixels"><span>Pixel art style<small>Draw the town as chunky retro pixels. Off keeps it smooth.</small></span></label>
+        <hr><button id="bClose" title="Stop the town server. Your data is saved.">Close town…</button></div></div>
+  </div>
+  <div id="addSlot" data-open="false">
+    <button id="addEntry" aria-expanded="false" aria-controls="addTodo" title="Add a todo. It breaks ground as a new building."><span class="plus" aria-hidden="true">+</span>Add todo<kbd>N</kbd></button>
+    <form id="addTodo" autocomplete="off" aria-label="New todo">
+      <div class="lab">NEW TODO</div>
+      <input id="atTitle" aria-label="Todo title" aria-describedby="todoError" required placeholder="What needs doing?" maxlength="200">
+      <div class="where" id="atWhere">Where does it go?</div>
+      <div id="atChips" role="radiogroup" aria-labelledby="atWhere"></div>
+      <div class="cbar"><span id="atHint"></span><button type="button" id="atCancel">Cancel</button><button id="atAdd" disabled>Add</button></div>
+      <p id="todoError" role="alert"></p>
+    </form>
   </div>
   <div id="v3"><canvas id="v3c"></canvas>
     <div id="v3top"><div id="v3crumb" class="px"></div><h2 id="v3title"></h2><p id="v3sub"></p></div>
@@ -179,11 +278,6 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   <div id="privacy">🔒 Everything stays on your machine</div>
 </div>
 <aside>
-  <div class="px" style="font-size:11px;color:var(--muted)">CITIZENS</div>
-  <div class="stats" id="stats" style="margin-top:8px"></div>
-  <div class="hint">Drag to pan · scroll to zoom · click a citizen, a building or a neighborhood · 3D to look around</div>
-  <form id="addTodo" autocomplete="off"><input id="atTitle" aria-label="Task title" aria-describedby="todoError" required placeholder="Add a todo… (it becomes a construction site)" maxlength="200"><select id="atArea" title="Neighborhood"></select><button>Add</button></form>
-  <p id="todoError" role="alert"></p>
   <div id="list"></div>
   <div id="ver" class="hint" style="margin-top:24px"></div>
 </aside>
@@ -780,7 +874,7 @@ cv.addEventListener("wheel",e=>{if(camAnim&&camAnim.delivery)camAnim=null;e.prev
 const card=document.getElementById("card"),cardBody=document.getElementById("cardBody");
 function ago(s){const m=(Date.now()-Date.parse(s))/6e4;if(m<2)return"just now";if(m<60)return`${m|0}m ago`;const h=m/60;if(h<24)return`${h|0}h ago`;return`${(h/24)|0}d ago`;}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",!!a&&(r.dataset.id===a.id||r.dataset.site===a.id)));
+function select(a,fly){sel=a;document.querySelectorAll(".face[data-id]").forEach(f=>f.classList.toggle("sel",!!a&&f.dataset.id===a.id));document.querySelectorAll(".row").forEach(r=>r.classList.toggle("sel",!!a&&(r.dataset.id===a.id||r.dataset.site===a.id)));
   if(!a){card.style.display="none";follow=null;return;}
   QB.classList.add("min");renderQuestHead();
   if(a.isDist)return selectDist(a,fly);
@@ -802,14 +896,13 @@ function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.clas
   card.style.display="block";if(fly)follow=a;}
 document.getElementById("cx").onclick=()=>select(null);
 document.getElementById("bFit").onclick=()=>{if(camAnim&&camAnim.delivery)camAnim=null;follow=null;fit();};
-const bL=document.getElementById("bLabels"),bN=document.getElementById("bNames");
-bL.onclick=()=>{showLabels=!showLabels;bL.classList.toggle("on",showLabels);};
-bN.onclick=()=>{showNames=!showNames;bN.classList.toggle("on",showNames);};
+const setLabels=document.getElementById("setLabels"),setNames=document.getElementById("setNames");
+setLabels.onchange=()=>{showLabels=setLabels.checked;};setNames.onchange=()=>{showNames=setNames.checked;};
 const bSet=document.getElementById("bSettings"),setMenu=document.getElementById("settingsMenu"),setPx=document.getElementById("setPixels");
 setPx.checked=PX.on;
 setPx.onchange=()=>{PX.on=setPx.checked;try{localStorage.setItem("agentTownPixelArt",PX.on?"on":"off");}catch(e){}};
 function setSettings(open,refocus){setMenu.classList.toggle("open",open);bSet.classList.toggle("on",open);bSet.setAttribute("aria-expanded",String(open));
-  if(open)setPx.focus();else if(refocus)bSet.focus();}
+  if(open)setLabels.focus();else if(refocus)bSet.focus();}
 bSet.onclick=()=>setSettings(!setMenu.classList.contains("open"));
 document.addEventListener("pointerdown",e=>{if(setMenu.classList.contains("open")&&!e.target.closest("#settingsWrap"))setSettings(false);});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&setMenu.classList.contains("open")){e.stopPropagation();setSettings(false,true);}},true);
@@ -1017,7 +1110,7 @@ function selectLib(L,fly){const name=L.key==="general"?"General":DIST[L.d].name,
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-done]");if(!b)return;e.preventDefault();e.stopPropagation();patchLink(b.dataset.done,{archived:true});toast("Done. Removed from town");},true);
 document.addEventListener("change",e=>{const s=e.target.closest&&e.target.closest("[data-mv]");if(s)patchLink(s.dataset.mv,{neighborhood:s.value});});
 
-let closing=false;
+let closing=false;const citySel=document.getElementById("citySel");
 document.getElementById("bClose").onclick=()=>{if(!confirm("Close the town? It stops running until you open it again. Nothing is lost."))return;
   closing=true;post("api/shutdown",{}).catch(()=>{}).finally(()=>{document.getElementById("closed").style.display="grid";
     try{window.webkit.messageHandlers.agentTown.postMessage("closed");}catch(e){}});};
@@ -1169,9 +1262,32 @@ function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.ov
     post("api/todo",{id:t.id,done:!t.done}).then(()=>poll(true));};
   card.style.display="block";if(fly)follow=st;}
 
-const AT=document.getElementById("addTodo"),atArea=document.getElementById("atArea");let atKey=null;
-function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|");if(key===atKey)return;atKey=key;const cur=atArea.value;
-  atArea.innerHTML=`<option value="">Personal</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
+const AT=document.getElementById("addTodo");let atKey=null;
+// Where a todo goes: Personal or one of your repos, picked from chips in the
+// repo's building color (the same place it lands in town).
+const atChips=document.getElementById("atChips"),atHint=document.getElementById("atHint"),atAdd=document.getElementById("atAdd"),addSlot=document.getElementById("addSlot"),addEntry=document.getElementById("addEntry");
+let atAreaValue="";const atArea={get value(){return atAreaValue;}};
+const repoColor=r=>{const k=slotOf[r];return k&&DIST[k]?DIST[k].color:"#868e96";};
+const bldIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 2.5v6L6 12 1 9.5v-6z" fill="${c}"/><path d="M6 6l5-2.5v6L6 12z" fill="rgba(0,0,0,.2)"/><path d="M1 3.5L6 1l5 2.5L6 6z" fill="rgba(255,255,255,.3)"/></svg>`;
+const youIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="4" r="2.6" fill="${c}"/><path d="M1.5 11.5a4.5 4.5 0 0 1 9 0z" fill="${c}"/></svg>`;
+function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|")+"|"+names.map(repoColor).join("");if(key===atKey)return;atKey=key;
+  if(atAreaValue&&!names.includes(atAreaValue))atAreaValue="";
+  atChips.innerHTML=[["","Personal",youIcon(PERSONAL)],...names.map(n=>[n,n,bldIcon(repoColor(n))])].map(([v,l,ic],i)=>
+    `<input type="radio" name="atArea" id="atA${i}" value="${esc(v)}"${v===atAreaValue?" checked":""}><label for="atA${i}">${ic}${esc(l)}</label>`).join("");
+  updAdd();}
+function updAdd(){atAdd.disabled=addingTodo||!document.getElementById("atTitle").value.trim();
+  atHint.innerHTML=atAreaValue?`Lands in <b>${esc(atAreaValue)}</b>`:`Lands in <b>your personal corner</b>`;}
+atChips.addEventListener("change",e=>{atAreaValue=e.target.value;updAdd();});
+document.getElementById("atTitle").addEventListener("input",updAdd);
+function openAdd(open,refocus=true){addSlot.dataset.open=open;addEntry.setAttribute("aria-expanded",String(open));
+  if(open){setTimeout(()=>document.getElementById("atTitle").focus(),motionPreference.matches?0:60);}
+  else{document.getElementById("todoError").textContent="";if(refocus)addEntry.focus();}}
+addEntry.onclick=()=>openAdd(true);
+document.getElementById("atCancel").onclick=()=>{document.getElementById("atTitle").value="";updAdd();openAdd(false);};
+document.addEventListener("pointerdown",e=>{if(addSlot.dataset.open==="true"&&!e.target.closest("#addSlot")&&!document.getElementById("atTitle").value.trim()&&!addingTodo)openAdd(false,false);});
+document.addEventListener("keydown",e=>{const typing=e.target.closest&&e.target.closest("input,textarea,select,[contenteditable]");
+  if(e.key==="Escape"&&addSlot.dataset.open==="true"&&!addingTodo){openAdd(false);return;}
+  if((e.key==="n"||e.key==="N")&&!typing&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&addSlot.dataset.open==="false"&&!V3.on){e.preventDefault();openAdd(true);}});
 // ---------- manual delivery and live worktree feedback ----------
 const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
 const recentTasks=new Map(),deliveries=[];let addingTodo=false,localTodoId=0;
@@ -1245,7 +1361,7 @@ setInterval(updateActivity,1000);
 document.addEventListener("visibilitychange",()=>{if(document.hidden){deliveries.length=0;token.hidden=true;}});
 AT.onsubmit=async e=>{e.preventDefault();if(addingTodo)return;
   const input=document.getElementById("atTitle"),title=input.value.trim();if(!title)return;
-  const area=atArea.value||null,r=input.getBoundingClientRect(),origin={x:r.left+r.width/2,y:r.top+r.height/2},button=AT.querySelector("button"),error=document.getElementById("todoError");
+  const area=atArea.value||null,r=input.getBoundingClientRect(),origin={x:r.left+r.width/2,y:r.top+r.height/2},button=atAdd,error=document.getElementById("todoError");
   addingTodo=true;button.disabled=true;button.textContent="Adding…";AT.setAttribute("aria-busy","true");error.textContent="";
   try{
     let todo;
@@ -1254,10 +1370,10 @@ AT.onsubmit=async e=>{e.preventDefault();if(addingTodo)return;
       const result=await response.json();if(!response.ok||!result.ok||!result.todo)throw new Error(result.error||"Task was not confirmed. Check the list before retrying.");todo=result.todo;}
     ++pollRevision; // Discard refreshes started before this confirmed write.
     applySites(TODOS.filter(t=>t.id!==todo.id).concat(todo));
-    if(input.value.trim()===title)input.value="";confirmTodo(todo,origin);
+    if(input.value.trim()===title)input.value="";confirmTodo(todo,origin);if(!input.value.trim())openAdd(false,false);flashHood(todo);
     if(!DEMO)poll(true);
   }catch(err){error.textContent=`Couldn't confirm this task. ${err.message||"Connection unavailable."} Your draft is kept. Check the list before retrying.`;}
-  finally{addingTodo=false;button.disabled=false;button.textContent="Add";AT.removeAttribute("aria-busy");}
+  finally{addingTodo=false;button.textContent="Add";AT.removeAttribute("aria-busy");updAdd();}
 };
 function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
@@ -1307,18 +1423,79 @@ async function checkUpdates(){if(DEMO&&!UPD){toast("Updates aren't checked in th
 window.agentTownCheckUpdates=()=>{checkUpdates();return true;};
 
 // ---------- side panel ----------
+const HOOD_FOLD=new Set();try{(JSON.parse(localStorage.getItem("agentTownFolded")||"[]")).forEach(k=>HOOD_FOLD.add(k));}catch(e){}
+const STAT_ICON={waiting:"?",working:"⚡",review:"PR",shipped:"✓",idle:"…",snoozing:"z"};
+// A citizen's face, drawn from the same hair, skin and style the town uses,
+// wearing their neighborhood's color.
+function faceSvg(a){const sk=a.skin||SKIN[2],h=a.hair||"#2b1d14",tor=a.d&&DIST[a.d]?DIST[a.d].color:"#868e96",cc=["#e03131","#1c7ed6","#2b8a3e","#f08c00"][Math.floor((a.seed||0)*4)%4];
+  const hair=[`<path d="M5.4 13a8.6 8.6 0 0 1 17.2 0v.6H5.4z" fill="${h}"/><rect x="5.4" y="13" width="2.6" height="3.4" fill="${h}"/>`,
+    `<path d="M5.2 13.2a8.8 8.8 0 0 1 17.6 0z" fill="${cc}"/><rect x="5" y="12.4" width="18" height="1.8" rx=".9" fill="${shade(cc,.8)}"/>`,
+    `<path d="M5.4 14a8.6 8.6 0 0 1 17.2 0v6h-2.8v-7.2H8.2V20H5.4z" fill="${h}"/>`,
+    `<path d="M5.4 13a8.6 8.6 0 0 1 17.2 0v.6H5.4z" fill="${h}"/><circle cx="14" cy="4.6" r="2.6" fill="${h}"/>`,
+    `<circle cx="8.6" cy="9.6" r="3.4" fill="${h}"/><circle cx="14" cy="7.6" r="3.8" fill="${h}"/><circle cx="19.4" cy="9.6" r="3.4" fill="${h}"/>`][(a.style||0)%5];
+  const eyes=a.st==="snoozing"?`<path d="M9.6 16h2.2M16.2 16h2.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>`:`<rect x="10" y="14.4" width="1.6" height="2.2" rx=".8" fill="#222"/><rect x="16.4" y="14.4" width="1.6" height="2.2" rx=".8" fill="#222"/>`;
+  return `<svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><rect x="7" y="24" width="14" height="8" rx="3" fill="${tor}"/><circle cx="14" cy="15.5" r="8.6" fill="${sk}"/>${hair}${eyes}<circle cx="9" cy="18.6" r="1.1" fill="rgba(255,110,110,.4)"/><circle cx="19" cy="18.6" r="1.1" fill="rgba(255,110,110,.4)"/></svg>`;}
+function faceHtml(a){const S=STAT[a.st],lab=`${a.title} · ${S.label}`;
+  return `<button class="face${a===sel?" sel":""}" data-id="${esc(a.id)}" title="${esc(lab)}" aria-label="${esc(lab)}">${faceSvg(a)}<span class="st" style="background:${S.color}" aria-hidden="true">${STAT_ICON[a.st]}</span></button>`;}
+function todoRow(st){const fresh=(recentTasks.get(st.id)||0)>performance.now(),done=st.t.done;
+  return `<div class="row trow${done?" donerow":""}${sel===st?" sel":""}${fresh?" task-new":""}" data-site="${esc(st.id)}" style="animation-delay:-${Math.max(0,2500-((recentTasks.get(st.id)||0)-performance.now()))}ms"><span class="t">${esc(st.t.title)}</span><span class="s">${fresh?"✓ Added":done?"✓":dueText(st.t)}</span></div>`;}
+function hoodCard(key,name,color,icon,people,todoSites,nameAttr){
+  const open=todoSites.filter(st=>!st.t.done),done=todoSites.filter(st=>st.t.done),need=people.filter(a=>a.st==="waiting").length,folded=HOOD_FOLD.has(key);
+  const shown=people.slice(0,14);
+  return `<section class="hood${folded?" folded":""}" data-hood="${esc(key)}" style="--c:${color}">
+    <div class="hoodH">${icon}<button class="nm" ${nameAttr} title="Show on the map">${esc(name)}</button>${need?`<span class="badge">${need} needs you</span>`:""}<span class="sp"></span>
+      <span class="cnt" title="${people.length} citizen${people.length===1?"":"s"}">${people.length||""}</span>
+      <button class="fold" data-fold="${esc(key)}" aria-expanded="${!folded}" aria-label="${folded?"Unfold":"Fold"} ${esc(name)}">▾</button></div>
+    ${people.length?`<div class="crowd">${shown.map(faceHtml).join("")}${people.length>shown.length?`<span class="more">+${people.length-shown.length}</span>`:""}</div>`:""}
+    <div class="hbody"><div><div class="hrows">${open.length?`<div class="lab">UNDER CONSTRUCTION</div>`+open.map(todoRow).join(""):`<div class="none">No todos here yet</div>`}${done.length?`<div class="lab">FINISHED THIS WEEK</div>`+done.map(todoRow).join(""):""}</div></div></div></section>`;}
 function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const known=loaded&&!LOAD;
-  document.getElementById("stats").innerHTML=[["Citizens",agents.length,"var(--ink)"],...(c.waiting?[["Needs you",c.waiting,STAT.waiting.color]]:[]),["Shipped",c.shipped||0,STAT.shipped.color],["PR open",c.review||0,STAT.review.color],["Working",c.working||0,STAT.working.color],["Idle",c.idle||0,STAT.idle.color],["Snoozing",c.snoozing||0,STAT.snoozing.color]]
-    .map(([l,n,col])=>`<div class="stat"><b style="color:${known?col:"var(--muted)"}">${known?n:"–"}</b><span>${l}</span></div>`).join("");
-  let h="";for(const k of SLOTS){const D=DIST[k],list=agents.filter(a=>a.d===k).sort((p,q)=>STAT[p.st].order-STAT[q.st].order||Date.parse(q.last)-Date.parse(p.last));
-    if(!list.length)continue;h+=`<h3 data-dist="${k}" style="cursor:pointer" title="Show this neighborhood"><span class="dot" style="background:${D.color}"></span>${esc(D.name)} <span style="color:var(--muted);font-weight:400">${list.length}</span></h3>`;
-    for(const a of list){const S=STAT[a.st],t=D.repos.length>1?`${a.repo} / ${a.title}`:a.title;
-      h+=`<div class="row${a===sel?" sel":""}" data-id="${esc(a.id)}"><span class="dot" style="background:${S.color}" title="${S.label}"></span><span class="t">${esc(t)}</span><span class="s">${ago(a.last)}</span></div>`;}}
-  if(LOAD||!loaded)h=`<p class="hint">Your citizens are on their way.</p>`;
-  else if(loaded&&!agents.length)h=`<p class="hint">No worktrees yet. Next: run <code>npx agent-town</code> inside a repo, or open <b>Grow your town</b> in Quests.</p>`;
-  h=hintsHtml()+linksHtml()+todosHtml()+(agents.length?`<div class="px" style="font-size:11px;color:var(--muted);margin-top:20px">NEIGHBORHOODS</div>`:"")+h;
-  const L=document.getElementById("list");L.innerHTML=h;L.onclick=e=>{const hd=e.target.closest("h3[data-dist]");if(hd){select(distObj(hd.dataset.dist),true);return;}const r=e.target.closest(".row");if(!r||r.dataset.link)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);else select(byId.get(r.dataset.id),true);};
+  const ORDER=["waiting","working","review","shipped","idle","snoozing"];let h="";
+  if(known&&agents.length){
+    h+=`<div class="pstat"><span class="px">${agents.length} CITIZEN${agents.length===1?"":"S"}</span><div class="strip">${ORDER.map(s=>`<i style="flex-grow:${c[s]||0};background:${STAT[s].color}"></i>`).join("")}</div></div>
+      <div class="legend">${ORDER.filter(s=>c[s]).map(s=>`<span><i class="dot" style="background:${STAT[s].color}"></i><b>${c[s]}</b> ${STAT[s].label.toLowerCase().replace("pr open","PR open")}</span>`).join("")}</div>`;
+    const need=agents.filter(a=>a.st==="waiting");
+    if(need.length)h+=`<div class="needs"><span class="faces">${need.slice(0,4).map(faceHtml).join("")}</span><span class="tx"><b>${need.length} need${need.length===1?"s":""} you</b> · ${esc([...new Set(need.map(a=>a.repo))].join(", "))}</span><button data-need="1">Show</button></div>`;}
+  h+=hintsHtml();
+  if(LOAD||!loaded)h+=`<p class="hint">Your citizens are on their way.</p>`;
+  else if(!agents.length)h+=`<p class="hint">No worktrees yet. Next: run <code>npx agent-town</code> inside a repo, or open <b>Grow your town</b> in Quests.</p>`;
+  const keys=SLOTS.filter(k=>DIST[k].name&&(agents.some(a=>a.d===k)||sites.some(st=>!st.personal&&st.d===k)));
+  const needIn=k=>agents.filter(a=>a.d===k&&a.st==="waiting").length;
+  keys.sort((p,q)=>needIn(q)-needIn(p)||agents.filter(a=>a.d===q).length-agents.filter(a=>a.d===p).length);
+  for(const k of keys){const D=DIST[k],people=agents.filter(a=>a.d===k).sort((p,q)=>STAT[p.st].order-STAT[q.st].order||Date.parse(q.last)-Date.parse(p.last));
+    h+=hoodCard(k,D.name,D.color,bldIcon(D.color),people,sites.filter(st=>!st.personal&&st.d===k),`data-dist="${k}"`);}
+  const mine=sites.filter(st=>st.personal);
+  h+=hoodCard("personal","Personal",PERSONAL,youIcon(PERSONAL),[],mine,mine.length?`data-site="${esc(mine[0].id)}"`:"");
+  if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more todo${OVERFLOW===1?"":"s"} waiting for an empty lot.</p>`;
+  h+=`<div class="links">${linksHtml()}</div>`;
+  const L=document.getElementById("list");L.innerHTML=h;
+  L.onclick=e=>{const f=e.target.closest("[data-fold]");if(f){const k=f.dataset.fold,card=f.closest(".hood"),on=!HOOD_FOLD.has(k);on?HOOD_FOLD.add(k):HOOD_FOLD.delete(k);card.classList.toggle("folded",on);f.setAttribute("aria-expanded",String(!on));
+      try{localStorage.setItem("agentTownFolded",JSON.stringify([...HOOD_FOLD]));}catch(x){}return;}
+    if(e.target.closest("[data-need]")){const a=agents.find(x=>x.st==="waiting");if(a)select(a,true);return;}
+    const d=e.target.closest("[data-dist]");if(d){select(distObj(d.dataset.dist),true);return;}
+    const fc=e.target.closest(".face[data-id]");if(fc){select(byId.get(fc.dataset.id),true);return;}
+    const r=e.target.closest(".row");if(!r||r.dataset.link)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);};
 }
+// After a confirmed add, the todo's neighborhood card glows in its color.
+function flashHood(todo){const st=siteById.get(todo.id),key=st?(st.personal?"personal":st.d):null;if(!key)return;
+  const card=document.querySelector(`.hood[data-hood="${key}"]`);if(!card)return;
+  card.scrollIntoView({block:"nearest",behavior:motionPreference.matches?"auto":"smooth"});
+  card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),600);}
+// ---------- jump search (⌘K) ----------
+const jump=document.getElementById("jump"),jumpList=document.getElementById("jumpList");let jumpHits=[],jumpIdx=0;
+function jumpSearch(){const q=jump.value.trim().toLowerCase();jumpHits=[];
+  if(q){for(const k of SLOTS){const D=DIST[k];if(D.name&&D.name.toLowerCase().includes(q))jumpHits.push({kind:"Neighborhood",t:D.name,color:D.color,go:()=>select(distObj(k),true)});}
+    for(const a of agents)if(!a.hidden&&(a.title+" "+a.repo+" "+(a.branch||"")).toLowerCase().includes(q))jumpHits.push({kind:STAT[a.st].label,t:a.title,sub:a.repo,color:STAT[a.st].color,go:()=>select(a,true)});
+    for(const st of sites)if(st.t.title.toLowerCase().includes(q))jumpHits.push({kind:st.t.done?"Finished todo":"Todo",t:st.t.title,color:siteColor(st),go:()=>select(st,true)});}
+  jumpHits=jumpHits.slice(0,8);jumpIdx=0;renderJump();}
+function renderJump(){const open=!!jump.value.trim()&&document.activeElement===jump;jumpList.classList.toggle("open",open);jump.setAttribute("aria-expanded",String(open));
+  jumpList.innerHTML=jumpHits.length?jumpHits.map((x,i)=>`<div class="opt" role="option" id="jo${i}" data-i="${i}" aria-selected="${i===jumpIdx}"><span class="dot" style="background:${x.color}"></span><span class="t">${esc(x.t)}</span><span class="s">${esc(x.sub?x.sub+" · "+x.kind:x.kind)}</span></div>`).join(""):`<div class="empty">No matches</div>`;
+  if(jumpHits.length)jump.setAttribute("aria-activedescendant","jo"+jumpIdx);else jump.removeAttribute("aria-activedescendant");}
+function jumpGo(i){const x=jumpHits[i];if(!x)return;if(V3.on)close3D();x.go();jump.value="";jump.blur();renderJump();}
+jump.addEventListener("input",jumpSearch);jump.addEventListener("focus",renderJump);jump.addEventListener("blur",()=>setTimeout(renderJump,120));
+jump.addEventListener("keydown",e=>{if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(!jumpHits.length)return;jumpIdx=(jumpIdx+(e.key==="ArrowDown"?1:jumpHits.length-1))%jumpHits.length;renderJump();}
+  else if(e.key==="Enter"){e.preventDefault();jumpGo(jumpIdx);}else if(e.key==="Escape"){e.stopPropagation();jump.value="";jump.blur();renderJump();}});
+jumpList.addEventListener("pointerdown",e=>{const o=e.target.closest(".opt");if(o){e.preventDefault();jumpGo(+o.dataset.i);}});
+document.addEventListener("keydown",e=>{if((e.metaKey||e.ctrlKey)&&(e.key==="k"||e.key==="K")){e.preventDefault();jump.focus();jump.select();}});
 // ---------- 3D: pick a building or a neighborhood, then look inside ----------
 // The scenery is drawn from a few primitives (box, gable, cyl, ...). Drawing
 // it once with CAPT set records them instead of guessing: that gives each
@@ -1749,10 +1926,10 @@ function selectDist(o,fly){const k=o.k,D=DIST[k],list=agents.filter(a=>a.d===k),
 function setCity(k){if(!CITIES[k])k="sf";THEME=CITIES[k];GROUND=THEME.ground;statics.length=0;THEME.build();LAMPS.length=0;lamps();buildGround();smoke.length=0;
   computeLots();placeLibraries();applySites(TODOS);indexBuildings();hoverB=null;if(V3.on)go3D("town");
   if(THEME.boat)boat.y=(THEME.boat.y0+THEME.boat.y1)/2;cars.forEach((c,i)=>c.c=THEME.cars[i%THEME.cars.length]);
-  document.querySelectorAll("#cities button").forEach(b=>b.classList.toggle("on",b.dataset.k===k));
+  citySel.value=k;
   updateSub();try{localStorage.setItem("agentTownCity",k);}catch(e){}}
-const cityBar=document.getElementById("cities");cityBar.innerHTML=Object.entries(CITIES).map(([k,c])=>`<button data-k="${k}">${c.short}</button>`).join("");
-cityBar.onclick=e=>{const b=e.target.closest("button");if(!b)return;setCity(b.dataset.k);if(!DEMO)post("api/config",{city:b.dataset.k}).catch(()=>{});};
+citySel.innerHTML=Object.entries(CITIES).map(([k,c])=>`<option value="${k}" title="${esc(c.name||c.short)}">${esc(c.short)}</option>`).join("");
+citySel.onchange=()=>{setCity(citySel.value);if(!DEMO)post("api/config",{city:citySel.value}).catch(()=>{});};
 
 let saved=null;try{saved=localStorage.getItem("agentTownCity");}catch(e){}
 resize();fit();setCity(saved||"sf");buildPanel();renderQuests();

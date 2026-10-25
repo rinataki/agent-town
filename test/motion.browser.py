@@ -10,6 +10,12 @@ from playwright.sync_api import sync_playwright
 HTML = (Path(__file__).resolve().parents[1] / 'public/index.html').read_text()
 BASE = dict(demo=False, agents=[dict(id='agent-1', repo='test-repo', title='feat/login', branch='feat/login', status='working', last='2026-10-25T20:00:00Z')], todos=[], links=[], quests={}, sample=None)
 
+def fill_todo(page, title):
+    if page.locator('#addSlot').get_attribute('data-open')!='true':
+        page.locator('#addEntry').click()
+        page.wait_for_function("document.getElementById('addSlot').dataset.open==='true'")
+    page.locator('#atTitle').fill(title)
+
 def run():
     with sync_playwright() as pw:
         browser = pw.chromium.launch(args=['--no-sandbox'])
@@ -41,9 +47,10 @@ def run():
         page,state=setup()
         assert page.locator('#taskReceipt').is_hidden()
         assert page.locator('#townActivity').is_hidden(), 'Do not replay arrival at bootstrap'
-        page.locator('#atArea').select_option('test-repo')
-        page.locator('#atTitle').fill('Fix <login> & redirect')
-        page.locator('#addTodo button').click()
+        page.locator('#addEntry').click()
+        page.locator('#atChips label', has_text='test-repo').click()
+        fill_todo(page,'Fix <login> & redirect')
+        page.locator('#atAdd').click()
         page.wait_for_function('recentTasks.size===1')
         assert page.locator('#atTitle').input_value()==''
         assert 'Fix <login> & redirect' in page.locator('#receiptText').inner_text()
@@ -59,30 +66,30 @@ def run():
         assert page.evaluate('deliveries.length')==1
         # Rapid confirmed adds retain distinct IDs and group confirmation.
         for title in ['Second task','Third task']:
-            page.locator('#atTitle').fill(title);page.locator('#addTodo button').click()
+            fill_todo(page,title);page.locator('#atAdd').click()
             page.wait_for_function('!addingTodo')
         assert state['writes']==3
         assert '3 tasks added' in page.locator('#receiptText').inner_text()
         # Saved but no room: no false "site ready" or broken Show me.
         page.evaluate('for(const k of SLOTS)LOTS[k]=[]')
-        page.locator('#atTitle').fill('No space');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'No space');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.locator('#receiptShow').is_hidden()
         page.wait_for_timeout(2100)
         # Backend failure and transport failure preserve the draft; never celebrate.
         page.evaluate('hideReceipt();deliveries.length=0')
         state['mode']='error'
-        page.locator('#atTitle').fill('Keep my draft');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'Keep my draft');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.locator('#atTitle').input_value()=='Keep my draft'
         assert 'Test save failed' in page.locator('#todoError').inner_text()
         assert page.locator('#taskReceipt').is_hidden()
         state['mode']='network'
-        page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.locator('#taskReceipt').is_hidden()
         page.close()
 
         page,state=setup(reduced=True)
         assert page.evaluate('motionPreference.matches')
-        page.locator('#atTitle').fill('Personal task');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'Personal task');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.evaluate('siteById.get("todo-1").personal')
         assert page.evaluate('deliveries.every(d=>!d.flight)')
         assert page.locator('#deliveryToken').is_hidden()
@@ -112,13 +119,13 @@ def run():
         assert page.locator('#loader').is_hidden(), 'Do not replay first-launch bus'
         # Offscreen/repositioned destination: no token flying to an incorrect screen point.
         page.evaluate('cam.ox=-10000')
-        page.locator('#atTitle').fill('Offscreen task');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'Offscreen task');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         page.wait_for_timeout(100)
         assert page.locator('#deliveryToken').is_hidden()
         page.locator('#receiptShow').click();page.wait_for_timeout(500)
         # Exercise interrupted and low-CPU rendering, without asserting unmeasured FPS.
         cdp=context.new_cdp_session(page);cdp.send('Emulation.setCPUThrottlingRate',{'rate':4})
-        page.locator('#atTitle').fill('Slow CPU task');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'Slow CPU task');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         page.wait_for_timeout(1600)
         assert page.locator('#taskReceipt').is_visible()
         page.screenshot(path='/tmp/agent-town-motion.png')
@@ -128,33 +135,33 @@ def run():
         # Awaited save never shows success early, accepts no duplicate submit,
         # and preserves edits typed while the request is in flight.
         state['mode']='hold'
-        page.locator('#atTitle').fill('Saving task');page.locator('#addTodo button').click()
+        fill_todo(page,'Saving task');page.locator('#atAdd').click()
         page.wait_for_function('addingTodo')
         assert page.locator('#taskReceipt').is_hidden()
-        page.locator('#atTitle').fill('Next draft')
+        fill_todo(page,'Next draft')
         page.locator('#addTodo').evaluate('e=>e.dispatchEvent(new Event("submit",{cancelable:true}))')
         assert state['writes']==1
         r,t=state.pop('pending');r.fulfill(json={'ok':True,'todo':t})
         page.wait_for_function('!addingTodo')
         assert page.locator('#atTitle').input_value()=='Next draft'
         # Deferred 3D cue and Show me return to town without errors.
-        page.evaluate('open3D("town")');page.wait_for_function('V3.on')
         state['mode']='ok'
-        page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        page.evaluate('open3D("town")');page.wait_for_function('V3.on')
+        page.locator('#addTodo').evaluate('e=>e.dispatchEvent(new Event("submit",{cancelable:true}))');page.wait_for_function('!addingTodo')
         assert page.locator('#deliveryToken').is_hidden()
         page.locator('#receiptShow').click();page.wait_for_function('!V3.on')
         assert page.evaluate('sel.id==="todo-2"')
         page.wait_for_timeout(500)
         # Live preference changes stop a token immediately.
-        page.locator('#atTitle').fill('Interrupt me');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        fill_todo(page,'Interrupt me');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         page.emulate_media(reduced_motion='reduce');page.wait_for_timeout(50)
         assert page.locator('#deliveryToken').is_hidden()
         page.close()
         # Narrow viewport and zero-agent town still expose Personal in dropdown.
         page,state=setup();page.set_viewport_size(dict(width=390,height=844))
         page.evaluate('applyData({agents:[],todos:[],links:[],quests:{},demo:true})')
-        assert page.locator('#atArea option').count()==1
-        page.locator('#atTitle').fill('Mobile task');page.locator('#addTodo button').click();page.wait_for_function('!addingTodo')
+        assert page.locator('#atChips input').count()==1
+        fill_todo(page,'Mobile task');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.locator('#taskReceipt').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         page.close()
