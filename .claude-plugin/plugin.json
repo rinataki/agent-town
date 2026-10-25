@@ -1,7 +1,7 @@
 {
   "name": "agent-town",
   "version": "0.2.0",
-  "description": "A brick-style pixel city of your git worktrees and Claude Code sessions, with your todos as construction sites. Runs locally.",
+  "description": "A tiny pixel-art city of your git worktrees and Claude Code sessions, with your todos as construction sites. Runs locally.",
   "license": "MIT",
   "keywords": ["worktrees", "todos", "visualization", "pixel-art"]
 }

@@ -12,7 +12,7 @@ const U = require("../lib/update");
 const pkg = require("../package.json");
 
 const HELP = `agent-town ${pkg.version}
-A brick-style pixel city where each git worktree is a citizen.
+A tiny pixel-art city where each git worktree is a citizen.
 
 Usage
   agent-town [dir ...] [options]     open the town; it keeps running in the background

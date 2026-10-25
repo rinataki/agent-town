@@ -10,7 +10,7 @@
     {
       "name": "agent-town",
       "source": "./",
-      "description": "A brick-style pixel city of your git worktrees and Claude Code sessions, with your todos as construction sites."
+      "description": "A tiny pixel-art city of your git worktrees and Claude Code sessions, with your todos as construction sites."
     }
   ]
 }
