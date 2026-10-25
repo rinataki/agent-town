@@ -115,12 +115,29 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
 #addTodo input{flex:1}#addTodo select{max-width:96px}#addTodo button{padding:6px 10px;font-size:12px}
 @media (max-width:760px){#quests{bottom:auto;top:54px;right:8px;width:250px}#privacy{display:none}#banner{top:auto;bottom:60px}}
 @media (max-width:760px){body{flex-direction:column}#stage{height:62vh;flex:none}aside{width:auto;border-left:0;border-top:1px solid var(--line);flex:1}#title h1{font-size:16px}#tools{top:auto;bottom:16px}}
+/* Arrival feedback never captures the camera or blocks town input. */
+#townActivity{position:absolute;top:116px;left:16px;z-index:7;max-width:min(360px,calc(100% - 32px));padding:10px 14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 20px #0001;display:flex;align-items:center;gap:10px}
+#townActivity[hidden],#taskReceipt[hidden],#deliveryToken[hidden]{display:none}
+#activityText{min-width:0;overflow-wrap:anywhere}
+.activity-scan{width:16px;height:16px;flex:none;border:2px solid var(--line);border-top-color:var(--ink);border-radius:50%;animation:townScan 1s linear infinite}
+@keyframes townScan{to{transform:rotate(360deg)}}
+#taskReceipt{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:12;max-width:min(480px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 6px 28px #0002;display:flex;gap:12px;align-items:center}
+#receiptText{overflow-wrap:anywhere}#receiptShow,#receiptClose{flex:none}#receiptClose{padding:4px 8px}
+#deliveryToken{position:fixed;left:0;top:0;width:22px;height:22px;border:2px solid var(--ink);background:var(--panel);border-radius:6px;z-index:12;pointer-events:none;display:grid;place-items:center;font-weight:700;contain:layout paint}
+#todoError{color:var(--ink);margin:6px 0 12px}#todoError:empty{display:none}
+.row.task-new{animation:taskRowIn 180ms cubic-bezier(.2,0,0,1)}
+.row.task-new .s{color:#2f9e44}
+@keyframes taskRowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.row.task-new{animation:none}.activity-scan{animation:none;border-style:dashed}#loader{transition:none}}
 </style>
 </head>
 <body>
 <div id="stage">
   <canvas id="c"></canvas>
   <div id="loader"><canvas id="lcv"></canvas><button id="lskip">Skip</button></div>
+  <div id="townActivity" role="status" aria-live="polite" hidden><span class="activity-scan" aria-hidden="true"></span><span id="activityText"></span></div>
+  <div id="taskReceipt" hidden><span id="receiptText" role="status" aria-live="polite" aria-atomic="true"></span><button id="receiptShow">Show me</button><button id="receiptClose" aria-label="Dismiss task confirmation">×</button></div>
+  <div id="deliveryToken" hidden aria-hidden="true">✓</div>
   <div id="title"><h1>Agent Town</h1><p id="sub"></p></div>
   <div id="tools">
     <div class="seg" id="cities"></div>
@@ -153,7 +170,8 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   <div class="px" style="font-size:11px;color:var(--muted)">CITIZENS</div>
   <div class="stats" id="stats" style="margin-top:8px"></div>
   <div class="hint">Drag to pan · scroll to zoom · click a citizen, a building or a neighborhood · 3D to look around</div>
-  <form id="addTodo" autocomplete="off"><input id="atTitle" placeholder="Add a todo… (it becomes a construction site)" maxlength="200"><select id="atArea" title="Neighborhood"></select><button>Add</button></form>
+  <form id="addTodo" autocomplete="off"><input id="atTitle" aria-label="Task title" aria-describedby="todoError" required placeholder="Add a todo… (it becomes a construction site)" maxlength="200"><select id="atArea" title="Neighborhood"></select><button>Add</button></form>
+  <p id="todoError" role="alert"></p>
   <div id="list"></div>
   <div id="ver" class="hint" style="margin-top:24px"></div>
 </aside>
@@ -573,7 +591,7 @@ function applyData(d){
   // First launch with nothing saved: show progress and send the bus.
   if(d.loading){LOAD=d.progress||{step:"start"};sawLoading=true;startLoader();loaderProgress(LOAD);DEMO=false;STALE=false;applyExtras(d,false);buildPanel();updateSub();return;}
   LOAD=null;STALE=!!d.stale;PRS_PENDING=!!d.prsPending;
-  const list=d.agents||[];assignDistricts(list);DEMO=!!d.demo;
+  const list=d.agents||[],newTrees=loaded?list.filter(a=>!byId.has(a.id)):[];assignDistricts(list);DEMO=!!d.demo;
   const arriving=(sawLoading||REPLAY)&&!loaded;
   const seen=new Set(),next=[];
   for(const rec of list){seen.add(rec.id);let a=byId.get(rec.id);
@@ -582,20 +600,22 @@ function applyData(d){
     if(rec.status==="working"&&a.st!=="working")a.drop=Math.max(a.drop,6);
     next.push(a);}
   for(const[id,a]of byId)if(!seen.has(id)){byId.delete(id);if(hover===a)hover=null;if(sel===a)select(null);}
-  agents=next;const first=!loaded;loaded=true;applyExtras(d,first);planTown();buildPanel();updateSub();
+  agents=next;const first=!loaded;loaded=true;applyExtras(d,first);planTown();buildPanel();updateSub();noteWorktrees(newTrees);
   if(arriving){ // loading screen: fill in any repo counts it didn't hear about, then let it finish
     if(REPLAY&&!sawLoading){const names=[...new Set(agents.map(a=>a.repo))];loaderProgress({step:"done",repos:names.map(n=>({name:n,n:agents.filter(a=>a.repo===n).length}))});startLoader();}
     for(const s of LV.stops)if(s.n==null)s.n=agents.filter(a=>a.repo===s.name).length;
     LV.ready=true;if(!LV.on)revealCitizens();}
   if(sel&&sel.isDist)select(distObj(sel.k),false);else if(sel&&sel.isSite){const s2=siteById.get(sel.id);select(s2||null,false);}else if(sel&&sel.isLib){const L=libById.get(sel.id);select(L||null,false);}else if(sel)select(sel,false);}
 const STEP_TEXT=p=>p.step==="repos"?"Finding your repos…":p.step==="worktrees"?`Found ${(p.repos||[]).length} repos · reading worktrees…`:p.step==="prs"?`${p.worktrees} worktrees · checking pull requests…`:"Waking up the town…";
+let pollRevision=0;
 async function poll(force){if(document.hidden&&loaded&&force!==true)return;
-  try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);applyData(await r.json());offline=false;}
-  catch(e){offline=true;}updateSub();}
+  const revision=++pollRevision;
+  try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);const d=await r.json();if(revision!==pollRevision)return;applyData(d);offline=false;}
+  catch(e){if(revision!==pollRevision)return;offline=true;}updateSub();}
 function updateSub(){const n=agents.length;let s=LOAD?STEP_TEXT(LOAD):loaded?`${n} worktree${n===1?"":"s"} living in ${THEME.name}`:"Waking up the town…";
   if(!LOAD&&STALE)s+=" · updating…";else if(!LOAD&&PRS_PENDING)s+=" · checking pull requests…";
   if(loaded&&!n&&!LOAD)s="No worktrees found yet";if(DEMO)s+=" · demo data";if(offline)s+=closing?" · closed":" · town is closed. Run agent-town to open it";
-  document.getElementById("sub").textContent=s;}
+  document.getElementById("sub").textContent=s;updateActivity();}
 function nbrs(i,j){const n=[];if(i>0)n.push([i-1,j]);if(i<3)n.push([i+1,j]);if(j>0)n.push([i,j-1]);if(j<3)n.push([i,j+1]);return n;}
 function pickNext(a,at,prev){let c=nbrs(at[0],at[1]);if(prev&&c.length>1)c=c.filter(n=>n[0]!==prev[0]||n[1]!==prev[1]);
   if(a.homing){if(a.allowed.has(at[0]+","+at[1]))a.homing=false;else{const hn=[...a.allowed].map(k=>k.split(",").map(Number));
@@ -709,6 +729,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   smoke.forEach(p=>{p.l+=dt;p.z+=dt*1.1;p.x+=dt*.25;p.y-=dt*.12;});while(smoke.length&&smoke[0].l>4)smoke.shift();
   if(camAnim){const k=Math.min(1,(now-camAnim.t0)/camAnim.dur),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2,A=camAnim.from,B=camAnim.to;
     cam.z=A.z+(B.z-A.z)*e;cam.ox=A.ox+(B.ox-A.ox)*e;cam.oy=A.oy+(B.oy-A.oy)*e;if(k>=1){const d=camAnim.done;camAnim=null;if(d)d();}}
+  tickDeliveries(now);
   if(V3.on&&v3el.classList.contains("show")&&!camAnim){requestAnimationFrame(frame);return;}
   if(follow){const[fx,fy]=iso(follow.x,follow.y,0);const tx=W/2-fx*cam.z,ty=H/2-(fy-20)*cam.z;cam.ox+=(tx-cam.ox)*Math.min(1,dt*4);cam.oy+=(ty-cam.oy)*Math.min(1,dt*4);}
   const pxs=PX.on?pxScale(DPR):1,D2=DPR/pxs;
@@ -722,7 +743,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   drawUnlocks();
   if(PX.on){pxEnd(mctx,PX.lo,pxs);ctx=mctx;ctx.setTransform(DPR*cam.z,0,0,DPR*cam.z,DPR*cam.ox,DPR*cam.oy);}
   if(showLabels){Object.keys(DIST).forEach(distLabel);libLabels();}
-  siteMarkers();agents.forEach(a=>{if(!a.hidden)bubble(a,T);});
+  drawArrivals(now);siteMarkers();agents.forEach(a=>{if(!a.hidden)bubble(a,T);});
   if(showNames)agents.forEach(a=>{if(!a.hidden&&a!==sel&&a!==hover)nameTag(a);});
   if(hover&&hover!==sel)nameTag(hover);if(sel&&!sel.isDist)nameTag(sel);bldTag();
   requestAnimationFrame(frame);}
@@ -733,7 +754,7 @@ function pick(mx,my){const[wx,wy]=toWorld(mx,my);let best=null,bk=-1e9;
   for(const a of agents){if(a.hidden)continue;const[sx,sy]=iso(a.x,a.y,0);if(Math.abs(wx-sx)<9&&wy<sy+4&&wy>sy-a.hop-30&&a.x+a.y>bk){best=a;bk=a.x+a.y;}}
   if(best)return best;for(const st of sites.concat(libs)){const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-(st.isLib?42:30))return st;}return null;}
 let drag=null;
-cv.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy,moved:false};cv.setPointerCapture(e.pointerId);});
+cv.addEventListener("pointerdown",e=>{if(camAnim&&camAnim.delivery)camAnim=null;drag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy,moved:false};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();
   if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;if(Math.abs(dx)+Math.abs(dy)>4){drag.moved=true;follow=null;cv.classList.add("drag");}
     if(drag.moved){cam.ox=drag.ox+dx;cam.oy=drag.oy+dy;}return;}
@@ -742,7 +763,7 @@ cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();
 cv.addEventListener("pointerleave",()=>{hover=null;hoverB=null;hoverD=null;});
 cv.addEventListener("pointerup",e=>{const r=cv.getBoundingClientRect();if(drag&&!drag.moved){const mx=e.clientX-r.left,my=e.clientY-r.top,a=pick(mx,my);
     if(a)select(a,false);else{const b=pickBld(mx,my),k=b?null:slotAt(mx,my);if(b){V3.from="bld";hoverB=null;open3D("bld",b);}else if(k&&DIST[k].name)select(distObj(k),true);else select(null);}}drag=null;cv.classList.remove("drag");});
-cv.addEventListener("wheel",e=>{e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
+cv.addEventListener("wheel",e=>{if(camAnim&&camAnim.delivery)camAnim=null;e.preventDefault();const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
   const nz=Math.max(.35,Math.min(4,cam.z*Math.exp(-e.deltaY*.0015)));cam.ox=mx-(mx-cam.ox)*nz/cam.z;cam.oy=my-(my-cam.oy)*nz/cam.z;cam.z=nz;},{passive:false});
 const card=document.getElementById("card"),cardBody=document.getElementById("cardBody");
 function ago(s){const m=(Date.now()-Date.parse(s))/6e4;if(m<2)return"just now";if(m<60)return`${m|0}m ago`;const h=m/60;if(h<24)return`${h|0}h ago`;return`${(h/24)|0}d ago`;}
@@ -768,7 +789,7 @@ function select(a,fly){sel=a;document.querySelectorAll(".row").forEach(r=>r.clas
     (navigator.clipboard?navigator.clipboard.writeText(cmd):Promise.reject()).then(()=>b.textContent="Copied ✓",()=>b.textContent=cmd);};
   card.style.display="block";if(fly)follow=a;}
 document.getElementById("cx").onclick=()=>select(null);
-document.getElementById("bFit").onclick=()=>{follow=null;fit();};
+document.getElementById("bFit").onclick=()=>{if(camAnim&&camAnim.delivery)camAnim=null;follow=null;fit();};
 const bL=document.getElementById("bLabels"),bN=document.getElementById("bNames");
 bL.onclick=()=>{showLabels=!showLabels;bL.classList.toggle("on",showLabels);};
 bN.onclick=()=>{showNames=!showNames;bN.classList.toggle("on",showNames);};
@@ -842,7 +863,15 @@ function tripStep(a,dt,t){const tr=a.trip;
   if(tr.t>=1){tr.t=0;tr.i+=tr.dir;a.x=Q[0];a.y=Q[1];return;}
   a.x=P[0]+(Q[0]-P[0])*tr.t;a.y=P[1]+(Q[1]-P[1])*tr.t;const dx=Q[0]-P[0],dy=Q[1]-P[1];if(dx||dy){a.face=(dx-dy)>=0?1:-1;a.back=(dx+dy)<0;}}
 
-function drawSite(st){const x=st.cx,y=st.cy,c=siteColor(st);
+function drawSite(st){
+  ctx.save();
+  const delivery=deliveries.find(d=>d.id===st.id);
+  if(delivery){const age=performance.now()-delivery.t0;
+    if(motionPreference.matches)ctx.globalAlpha=unit(age/150);
+    else if(age>=450&&age<670){const[x,y]=iso(st.x,st.y,0),s=1-.03*Math.sin((age-450)/220*Math.PI);ctx.translate(x,y);ctx.scale(1,s);ctx.translate(-x,-y);}}
+  drawSiteBody(st);ctx.restore();
+}
+function drawSiteBody(st){const x=st.cx,y=st.cy,c=siteColor(st);
   if(st.t.done){const h=1.3+hr(x,y,3)*1.5;box(x+.12,y+.12,0,.76,.76,h,c,true);windows(x+.12,y+.12,0,.76,.76,h,"#fdf6e3",{dens:1.4,lit:.25});door(x+.12,y+.12,.76,.76,c);
     box(x+.7,y+.2,h,.04,.04,.7,"#555");poly([[x+.74,y+.2,h+.7],[x+.74,y+.2,h+.45],[x+.74,y+.55,h+.57]],"#ffd43b");
     if(st.fresh){const[a,b]=iso(x+.5,y+.5,h+.9);for(let i=0;i<7;i++){const k=(T*.8+i/7)%1;ctx.fillStyle=NEON[i%NEON.length];ctx.globalAlpha=1-k;ctx.fillRect(a+Math.cos(i*.9)*k*16,b-k*14+Math.sin(i*1.7)*4,2.2,2.2);}ctx.globalAlpha=1;}
@@ -1104,7 +1133,7 @@ function todosHtml(){const open=sites.filter(st=>!st.t.done),done=sites.filter(s
   if(open.some(st=>st.personal))h+=`<p class="hint" style="margin:-2px 0 4px"><span class="dot" style="background:${PERSONAL}"></span> personal, just for you · other colors belong to a repo</p>`;
   if(!TODOS.length)h+=`<p class="hint">No todos yet. Type one above; anything works, code or not. Pick a repo only if it belongs to one.</p>`;
   else if(!open.length)h+=`<p class="hint">All caught up. Every lot is built.</p>`;
-  const row=(st,right)=>`<div class="row${sel===st?" sel":""}" data-site="${esc(st.id)}"><span class="dot" style="background:${siteColor(st)}" title="${st.personal?"Personal":esc(DIST[st.d].name||"")}"></span><span class="t">${esc(st.t.title)}</span><span class="s">${right}</span></div>`;
+  const row=(st,right)=>`<div class="row${sel===st?" sel":""}${(recentTasks.get(st.id)||0)>performance.now()?" task-new":""}" data-site="${esc(st.id)}" style="animation-delay:-${Math.max(0,2500-((recentTasks.get(st.id)||0)-performance.now()))}ms"><span class="dot" style="background:${siteColor(st)}" title="${st.personal?"Personal":esc(DIST[st.d].name||"")}"></span><span class="t">${esc(st.t.title)}</span><span class="s">${(recentTasks.get(st.id)||0)>performance.now()?"✓ Added":right}</span></div>`;
   for(const st of open)h+=row(st,dueText(st.t));
   if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more waiting for an empty lot.</p>`;
   if(done.length){h+=`<h3><span class="dot" style="background:#2f9e44"></span>Finished this week <span style="color:var(--muted);font-weight:400">${done.length}</span></h3>`;for(const st of done)h+=row(st,"✓");}
@@ -1122,12 +1151,96 @@ function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.ov
     post("api/todo",{id:t.id,done:!t.done}).then(()=>poll(true));};
   card.style.display="block";if(fly)follow=st;}
 
-const AT=document.getElementById("addTodo"),atArea=document.getElementById("atArea");let atKey="";
+const AT=document.getElementById("addTodo"),atArea=document.getElementById("atArea");let atKey=null;
 function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|");if(key===atKey)return;atKey=key;const cur=atArea.value;
   atArea.innerHTML=`<option value="">Personal</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");}
-AT.onsubmit=e=>{e.preventDefault();const title=document.getElementById("atTitle").value.trim();if(!title)return;const area=atArea.value||null;
-  if(DEMO){TODOS.push({id:"local-"+Date.now(),title,area,done:false,source:"demo"});applySites(TODOS);buildPanel();document.getElementById("atTitle").value="";return;}
-  post("api/todo/add",{title,area}).then(r=>{if(r.ok){document.getElementById("atTitle").value="";poll(true);}});};
+// ---------- manual delivery and live worktree feedback ----------
+const motionPreference=matchMedia("(prefers-reduced-motion: reduce)");
+const recentTasks=new Map(),deliveries=[];let addingTodo=false,localTodoId=0;
+const receipt=document.getElementById("taskReceipt"),token=document.getElementById("deliveryToken");
+let receiptTarget=null,receiptTimer=0,receiptCount=0,receiptArea=null,receiptAt=0;
+let activityUntil=0,activityMessage="",activityDistricts=[];
+motionPreference.addEventListener("change",e=>{if(!e.matches)return;token.hidden=true;for(const d of deliveries)d.flight=false;if(camAnim&&camAnim.delivery){Object.assign(cam,camAnim.to);camAnim=null;}});
+const easeDelivery=t=>1-Math.pow(1-t,3),unit=t=>Math.max(0,Math.min(1,t));
+function hideReceipt(){clearTimeout(receiptTimer);receipt.hidden=true;token.hidden=true;}
+function receiptExpiry(){clearTimeout(receiptTimer);receiptTimer=setTimeout(()=>{if(!receipt.matches(":hover")&&!receipt.contains(document.activeElement))hideReceipt();},6000);}
+receipt.addEventListener("pointerenter",()=>clearTimeout(receiptTimer));receipt.addEventListener("pointerleave",receiptExpiry);
+receipt.addEventListener("focusin",()=>clearTimeout(receiptTimer));receipt.addEventListener("focusout",receiptExpiry);
+document.getElementById("receiptClose").onclick=()=>{document.getElementById("atTitle").focus();hideReceipt();};
+document.getElementById("receiptShow").onclick=()=>{
+  const st=siteById.get(receiptTarget);if(!st)return;
+  if(V3.on)close3D();follow=null;
+  const [x,y]=iso(st.x,st.y,0),target={z:cam.z,ox:W/2-x*cam.z,oy:H/2-y*cam.z};
+  if(motionPreference.matches){Object.assign(cam,target);camAnim=null;}else camAnim={t0:performance.now(),dur:360,from:{...cam},to:target,done:null,delivery:true};
+  select(st,false);
+};
+function confirmTodo(todo,origin){
+  const now=performance.now(),st=siteById.get(todo.id),area=todo.area||"Personal";
+  recentTasks.set(todo.id,now+2500);receiptTarget=st?todo.id:null;
+  receiptCount=receiptArea===area&&now-receiptAt<2000?receiptCount+1:1;receiptArea=area;receiptAt=now;
+  document.getElementById("receiptText").textContent=receiptCount>1?`✓ ${receiptCount} tasks added to ${area}.${st?"":" Saved, waiting for an empty lot."}${DEMO?" (demo only)":""}`:`✓ Added “${todo.title}” to ${area}${st?" — construction site ready.":" — saved, waiting for an empty lot."}${DEMO?" (demo only)":""}`;
+  document.getElementById("receiptShow").hidden=!st;receipt.hidden=false;receiptExpiry();
+  if(st&&!document.hidden){deliveries.push({id:todo.id,origin,t0:now,flight:!motionPreference.matches&&!V3.on});if(deliveries.length>12)deliveries.shift();}
+  buildPanel();
+}
+function tickDeliveries(now){
+  let expired=false,transform=null;
+  for(const[id,until]of recentTasks)if(now>until){recentTasks.delete(id);expired=true;}
+  if(expired)buildPanel();
+  for(let i=deliveries.length-1;i>=0;i--){const d=deliveries[i],st=siteById.get(d.id);if(!st||document.hidden){deliveries.splice(i,1);continue;}
+    // Building/3D view retains the receipt; play a local cue on return, not a stale flight.
+    if(V3.on){d.t0=now;d.flight=false;continue;}
+    const age=now-d.t0;if(age>1500){deliveries.splice(i,1);continue;}
+    if(!d.flight||motionPreference.matches||age>450||i!==deliveries.length-1)continue;
+    const [ix,iy]=iso(st.x,st.y,1),r=cv.getBoundingClientRect(),x=ix*cam.z+cam.ox,y=iy*cam.z+cam.oy;
+    if(x<24||x>W-24||y<100||y>H-40)continue;
+    const t=unit(age/450),e=easeDelivery(t);
+    transform=`translate(${d.origin.x+(r.left+x-d.origin.x)*e-11}px,${d.origin.y+(r.top+y-d.origin.y)*e-40*Math.sin(Math.PI*t)-11}px)`;
+  }
+  token.hidden=!transform;if(transform)token.style.transform=transform;
+}
+function drawArrivalMark(x,y,col,p,label){
+  const sx=x*cam.z+cam.ox,sy=y*cam.z+cam.oy,off=sx<24||sx>W-24||sy<100||sy>H-40;
+  ctx.save();ctx.setTransform(DPR,0,0,DPR,0,0);const px=Math.max(24,Math.min(W-24,sx)),py=Math.max(100,Math.min(H-40,sy));
+  ctx.globalAlpha=motionPreference.matches?Math.min(1,p*10):Math.min(1,p*8,4*(1-p));ctx.strokeStyle=col;ctx.lineWidth=2;
+  if(off){const angle=Math.atan2(sy-py,sx-px);ctx.translate(px,py);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(-7,-6);ctx.lineTo(2,0);ctx.lineTo(-7,6);ctx.stroke();}
+  else{ctx.beginPath();ctx.ellipse(px,py,18+(motionPreference.matches?0:p*16),9+(motionPreference.matches?0:p*8),0,0,Math.PI*2);ctx.stroke();ctx.fillStyle=col;ctx.font="700 11px system-ui";ctx.textAlign="center";ctx.fillText(label,px,py-20);}
+  ctx.restore();
+}
+function drawArrivals(now){
+  for(const d of deliveries){const st=siteById.get(d.id);if(!st)continue;const age=now-d.t0;if(age<450&&d.flight&&!motionPreference.matches)continue;const[x,y]=iso(st.x,st.y,0);drawArrivalMark(x,y,siteColor(st),unit(age/1500),"✓ Added");}
+  if(now<activityUntil)for(const k of activityDistricts){const D=DIST[k],b=D.blocks[0],x=BANDS[b[0]]+4,y=BANDS[b[1]]+4;const[sx,sy]=iso(x,y,4);drawArrivalMark(sx,sy,D.color,1-(activityUntil-now)/5000,"New worktree");}
+}
+function noteWorktrees(list){
+  if(!list.length)return;
+  activityDistricts=[...new Set(list.map(a=>slotOf[a.repo]))];activityUntil=performance.now()+5000;
+  const repos=[...new Set(list.map(a=>a.repo))];activityMessage=`${list.length===1?"New worktree":`${list.length} new worktrees`} in ${repos.join(", ")} — town updated.`;updateActivity();
+}
+function updateActivity(){
+  const busy=loaded&&!LOAD&&(STALE||PRS_PENDING),arrival=performance.now()<activityUntil,el=document.getElementById("townActivity");
+  el.hidden=!busy&&!arrival;
+  el.querySelector(".activity-scan").hidden=!busy;
+  const message=busy?(PRS_PENDING?"Checking pull requests — town stays usable…":"Reading repos and worktrees — updating your town…"):arrival?activityMessage:"";
+  const text=document.getElementById("activityText");if(text.textContent!==message)text.textContent=message;
+}
+setInterval(updateActivity,1000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden){deliveries.length=0;token.hidden=true;}});
+AT.onsubmit=async e=>{e.preventDefault();if(addingTodo)return;
+  const input=document.getElementById("atTitle"),title=input.value.trim();if(!title)return;
+  const area=atArea.value||null,r=input.getBoundingClientRect(),origin={x:r.left+r.width/2,y:r.top+r.height/2},button=AT.querySelector("button"),error=document.getElementById("todoError");
+  addingTodo=true;button.disabled=true;button.textContent="Adding…";AT.setAttribute("aria-busy","true");error.textContent="";
+  try{
+    let todo;
+    if(DEMO)todo={id:`local-${Date.now()}-${++localTodoId}`,title,area,done:false,source:"demo"};
+    else{const response=await fetch("api/todo/add",{method:"POST",headers:{"Content-Type":"application/json","X-Agent-Town":"1"},body:JSON.stringify({title,area})});
+      const result=await response.json();if(!response.ok||!result.ok||!result.todo)throw new Error(result.error||"Task was not confirmed. Check the list before retrying.");todo=result.todo;}
+    ++pollRevision; // Discard refreshes started before this confirmed write.
+    applySites(TODOS.filter(t=>t.id!==todo.id).concat(todo));
+    if(input.value.trim()===title)input.value="";confirmTodo(todo,origin);
+    if(!DEMO)poll(true);
+  }catch(err){error.textContent=`Couldn't confirm this task. ${err.message||"Connection unavailable."} Your draft is kept. Check the list before retrying.`;}
+  finally{addingTodo=false;button.disabled=false;button.textContent="Add";AT.removeAttribute("aria-busy");}
+};
 function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
   if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
