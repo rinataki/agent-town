@@ -151,6 +151,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
     }
 
+    // Agent Town > Check for Updates… asks the page, which asks the server.
+    @objc func checkForUpdates(_ sender: Any?) {
+        web.evaluateJavaScript("window.agentTownCheckUpdates ? window.agentTownCheckUpdates() : false") { result, _ in
+            if (result as? Bool) != true {
+                let a = NSAlert(); a.messageText = "Couldn't check for updates"
+                a.informativeText = "The town isn't open yet. Try again in a moment, or run agent-town update in a terminal."
+                a.beginSheetModal(for: self.window) { _ in }
+            }
+        }
+    }
+
     @objc func reload(_ sender: Any?) { if let p = port { open(p) } else { web.reload() } }
     @objc func replayIntro(_ sender: Any?) { if let p = port, let u = URL(string: "http://127.0.0.1:\(p)/?intro") { web.load(URLRequest(url: u)) } }
     @objc func openInBrowser(_ sender: Any?) { if let p = port, let u = URL(string: "http://127.0.0.1:\(p)/") { NSWorkspace.shared.open(u) } }
@@ -162,6 +173,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKNavigationDelegate, 
         }
         let appMenu = NSMenu()
         appMenu.addItem(item("About Agent Town", #selector(NSApplication.orderFrontStandardAboutPanel(_:)), ""))
+        appMenu.addItem(item("Check for Updates…", #selector(checkForUpdates(_:)), ""))
         appMenu.addItem(.separator())
         appMenu.addItem(item("Hide Agent Town", #selector(NSApplication.hide(_:)), "h"))
         appMenu.addItem(item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]))

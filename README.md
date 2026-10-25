@@ -18,6 +18,16 @@ Each repo gets its own neighborhood. Citizens wear their district's color and sh
 
 Switch the skyline between San Francisco, New York, Los Angeles and Tokyo with the toggle in the top right.
 
+### Look around in 3D
+
+Click a building to fly into it in 3D. Drag to orbit, Shift-drag to pan, scroll to zoom. It then opens like a dollhouse, floor by floor (**Outside / Inside** switches back):
+
+- **Floors are teams**, picked from branch names: `feat/` Product Eng, `fix/` Bug Squad, `design/` Design Studio, `marketing/` Marketing, `docs/` Docs & Writing, `chore/`/`ci/` Ops & Infra, `perf/`/`refactor/` Platform, `test/` QA Lab, `try/`/`spike/` R&D Lab. Citizens sit at their desks with their status bubble.
+- The biggest office in a repo's neighborhood is its **HQ**: lobby on 1F, one team per floor above, overflow in annexes.
+- Small buildings are **cafés** (idle citizens take a break there) and **lounges** (snoozing ones nap). Citizens who need you wait at the **HQ reception**.
+
+Click a floor (or press ↑/↓) to zoom in, a citizen for their card, empty ground in a neighborhood to see its teams and buildings, or **3D** in the toolbar for the whole town. Esc steps back out.
+
 ## Usage
 
 ```bash
@@ -44,8 +54,28 @@ The page updates live: citizens arrive when you `git worktree add` and leave whe
 
 So the town doesn't get lost among your browser tabs:
 
-- **macOS:** `agent-town app install` builds **Agent Town.app** (a small native window, about 100 lines of Swift, compiled on your Mac with Apple's command line tools) and puts it in Applications. Opening it starts the town; quitting it closes the town. Keep it in the Dock. Remove it with `agent-town app uninstall`.
+- **macOS:** `agent-town app install` builds **Agent Town.app** (a small native window, about 100 lines of Swift, compiled on your Mac with Apple's command line tools) and puts it in Applications. Opening it starts the town; quitting it closes the town. Keep it in the Dock. Remove it with `agent-town app uninstall`. If you ran it through `npx`, it first installs Agent Town for good (`npm i -g`) so the app doesn't depend on the npx cache. Updates reach the app on their own; run `app install` again only to pick up changes to the app window itself (like the **Check for Updates…** menu item).
 - **Any browser:** the page can be installed as an app. In Chrome or Edge choose **Install** from the address bar or menu; in Safari choose **File → Add to Dock**.
+
+### Updating
+
+The town checks for a newer version once a day. When there is one, a banner says so; press **Update** and it installs and restarts itself in place (your data is untouched). In the Mac app there's also **Agent Town → Check for Updates…**, and anywhere there's **Check for updates** at the bottom of the side panel. From a terminal:
+
+```bash
+agent-town update           # install the latest and restart the town
+agent-town update --check   # just look
+```
+
+How it updates depends on how you installed it:
+
+| Installed with           | Checks                       | Update does                                          |
+| ------------------------ | ---------------------------- | ---------------------------------------------------- |
+| `git clone`              | the repo's default branch    | fast-forwards your clone (never over local changes)  |
+| `npm i -g agent-town`    | the npm registry             | `npm i -g agent-town@latest`                         |
+| `npx agent-town`         | the npm registry             | tells you to run `npx agent-town@latest`             |
+| the Claude Code plugin   | the npm registry             | tells you to run `claude plugin update`              |
+
+If you pull a clone yourself, the page notices the new code and offers a **Restart**. On a branch other than the default one, updates stay quiet. Turn checks off with `agent-town config set checkUpdates off`.
 
 ### Parked tabs
 
@@ -88,11 +118,13 @@ agent-town stop                  close the town
 agent-town scan                  repos being watched, and others found in ~/code, ~/Developer, ...
 agent-town config add <dir ...>  watch more repos
 agent-town config set city tokyo
+agent-town config set checkUpdates off   no daily update check
 agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
 agent-town todos import <file>   replace todos from one source with a JSON array
 agent-town hooks on|off          live status from Claude Code (needs the plugin)
 agent-town autostart on|off      start quietly at login (macOS, Linux, Windows)
 agent-town app install           (macOS) Agent Town.app with its own window and Dock icon
+agent-town update [--check]      get the latest version and restart the town
 ```
 
 | Flag         | Default | Description                                    |
@@ -124,7 +156,7 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 
 | File          | What                                                   |
 | ------------- | ------------------------------------------------------ |
-| `config.json` | Repos to watch, city, enabled sources, allowed hosts   |
+| `config.json` | Repos to watch, city, enabled sources, allowed hosts, update checks |
 | `links.json`  | Parked tabs: `[{id, url, title, note, neighborhood, savedAt, archived}]` |
 | `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
 | `TODO.md`     | Todos you typed, as a checklist                        |
@@ -145,7 +177,8 @@ Everything stays on your machine.
 - The server listens on `127.0.0.1` only and refuses requests addressed to any other hostname, unless you add one yourself (for Tailscale).
 - Changes need a custom header, so other websites can't write to your town.
 - No analytics, no telemetry, no CDN: the page and its pixel font ship with the package.
-- The only network calls are `gh pr list` to your own GitHub account (only if you already use `gh`), and one fetch of a tab's title and icon from that tab's own site when you park it (turn off with `fetchLinkMeta`). Icons are stored locally, so viewing the town loads nothing from other sites.
+- The only network calls are `gh pr list` to your own GitHub account (only if you already use `gh`), one fetch of a tab's title and icon from that tab's own site when you park it (turn off with `fetchLinkMeta`), and the daily update check (turn off with `checkUpdates`). Icons are stored locally, so viewing the town loads nothing from other sites.
+- The update check is one plain request a day: a `git fetch` from where you cloned it, or asking registry.npmjs.org for the latest version number. It sends no ID and nothing about you or your repos. Installing an update only happens when you press **Update** or run `agent-town update`, and only from the computer the town runs on.
 - Claude Code transcripts are never opened. Agent Town only looks at file timestamps and folder names.
 
 ## Requirements

@@ -8,6 +8,7 @@ const path = require("node:path");
 const H = require("../lib/home");
 const { Town } = require("../lib/town");
 const { createServer, listen } = require("../lib/server");
+const U = require("../lib/update");
 const pkg = require("../package.json");
 
 const HELP = `agent-town ${pkg.version}
@@ -20,7 +21,7 @@ Usage
   agent-town config                  print your config
   agent-town config add <dir ...>    watch more repos (or folders of repos)
   agent-town config remove <dir>     stop watching a repo
-  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions
+  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions | checkUpdates
   agent-town todos [--json]          show where todos are read from (or list them)
   agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
                                      add a todo to your list
@@ -28,6 +29,7 @@ Usage
   agent-town hooks on|off|status     let Claude Code hooks report live status (plugin only)
   agent-town autostart on|off        start the town quietly when you log in
   agent-town app install|uninstall   (macOS) build Agent Town.app: its own window and Dock icon
+  agent-town update [--check]        get the latest version and restart the town (--check: only look)
 
   dir         A repo (or any folder inside one), or a folder whose
               subfolders are repos. Defaults to your config, the current
@@ -87,18 +89,21 @@ async function startInBackground(argv) {
 }
 
 async function serve(argv) {
-  const o = { dirs: [], demo: false, port: 4747, open: true, portSet: false, foreground: false };
+  const o = { dirs: [], demo: false, port: 4747, open: true, portSet: false, foreground: false, afterPid: 0 };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--demo") o.demo = true;
     else if (a === "--no-open") o.open = false;
     else if (a === "--foreground") o.foreground = true;
+    else if (a === "--after-pid") o.afterPid = Number(argv[++i]);
     else if (a === "--port" || a === "-p") { o.port = Number(argv[++i]); o.portSet = true; }
     else if (a.startsWith("--port=")) { o.port = Number(a.slice(7)); o.portSet = true; }
     else if (a.startsWith("-")) die(`Unknown option ${a}\n\n${HELP}`);
     else o.dirs.push(a);
   }
   if (!Number.isInteger(o.port) || o.port < 1 || o.port > 65535) die("--port must be 1-65535");
+  // A restart (after an update) waits for the old server to let go of the port.
+  if (o.afterPid) for (let i = 0; i < 100; i++) { try { process.kill(o.afterPid, 0); } catch { break; } await sleep(100); }
 
   if (!o.demo) {
     const p = await runningPort();
@@ -127,7 +132,20 @@ async function serve(argv) {
     process.on("SIGINT", cleanup);
     process.on("SIGTERM", cleanup);
     town.shutdown = () => { server.close(); setTimeout(cleanup, 100); };
+    // Restart on the same port with the same repos, running whatever code is
+    // on disk now (after an update). The page reconnects by itself.
+    town.restart = () => {
+      H.ensureHome();
+      const fd = fs.openSync(H.file("server.log"), "a");
+      spawn(process.execPath, [__filename, ...o.dirs, "--port", String(port), "--foreground", "--no-open", "--after-pid", String(process.pid)], { detached: true, stdio: ["ignore", fd, fd], cwd: process.cwd(), windowsHide: true }).unref();
+      town.shutdown();
+    };
     H.watchHome(() => town.invalidate());
+    // Once a day (and never if checkUpdates is off): is a newer version out?
+    let wasAvailable = U.status().available;
+    const tick = () => U.check().then((s) => { if (s.available && !wasAvailable) town.broadcast("refresh"); wasAvailable = s.available; }).catch(() => {});
+    setTimeout(tick, 20000).unref();
+    setInterval(tick, 3 * 3600e3).unref();
   }
   if (o.demo) town.shutdown = () => process.exit(0);
   console.log(`Agent Town${o.demo ? " (demo)" : ""} is open at ${url}\nEverything stays on your machine. Press Ctrl+C to stop.`);
@@ -174,6 +192,7 @@ function config(argv) {
     else if (key === "todoSource") { let v = val; try { v = JSON.parse(val); } catch {} H.saveConfig({ todoSource: v || null }); }
     else if (key === "maxWorktrees") { const n = Number(val); if (!(n >= 1 && n <= 1000)) die("maxWorktrees must be 1-1000"); H.saveConfig({ maxWorktrees: n }); }
     else if (["gh", "claude", "recentSessions"].includes(key)) H.saveConfig({ sources: { [key]: bool(val) } });
+    else if (key === "checkUpdates") H.saveConfig({ checkUpdates: bool(val) });
     else die(`Unknown config key ${key}`);
   } else die(`Unknown config command ${sub}`);
   console.log(`Saved ${H.file("config.json")}`);
@@ -215,9 +234,21 @@ function hooks(argv) {
   else console.log(fs.existsSync(marker) ? "on" : "off");
 }
 
+// The app and autostart remember which copy of agent-town to run. A copy in
+// the npx cache can vanish, so install a lasting one (npm i -g) and use that.
+function stableCli() {
+  const here = path.resolve(__filename);
+  if (U.installKind() !== "npx") return here;
+  const { execFileSync } = require("node:child_process");
+  console.log(`This copy runs from the npx cache, which can be cleared. Installing ${pkg.name} for good (npm i -g)…`);
+  try { execFileSync(process.platform === "win32" ? "npm.cmd" : "npm", ["i", "-g", `${pkg.name}@${pkg.version}`], { stdio: "inherit", cwd: os.homedir() }); } catch { console.log("That didn't work, so this copy will be used. Run `npm i -g agent-town` and try again to make it last."); return here; }
+  const g = U.globalRoot(pkg.name);
+  return g ? path.join(g, "bin", "agent-town.js") : here;
+}
+
 function autostart(argv) {
   const sub = argv[0];
-  const bin = path.resolve(__filename);
+  const bin = sub === "on" ? stableCli() : path.resolve(__filename);
   const node = process.execPath;
   let file, body, after = null;
   if (process.platform === "darwin") {
@@ -242,7 +273,6 @@ function autostart(argv) {
     body = `[Desktop Entry]\nType=Application\nName=Agent Town\nExec="${node}" "${bin}" --foreground --no-open\nX-GNOME-Autostart-enabled=true\n`;
   }
   if (sub === "on") {
-    if (/[\\/]_npx[\\/]/.test(bin)) console.log("Note: this copy runs from the npx cache, which can be cleared. For autostart, install it with `npm i -g agent-town` or use the plugin's copy.");
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, body);
     if (after) { try { after(false); } catch {} setTimeout(() => after(true), 300); }
@@ -281,6 +311,7 @@ function app(argv) {
   const contents = path.join(bundle, "Contents");
   fs.mkdirSync(path.join(contents, "MacOS"), { recursive: true });
   fs.mkdirSync(path.join(contents, "Resources"), { recursive: true });
+  const cli = stableCli();
   console.log("Building Agent Town.app (this takes about a minute)…");
   execFileSync("xcrun", ["swiftc", "-O", path.join(root, "mac", "AgentTown.swift"), "-o", path.join(contents, "MacOS", "AgentTown")], { stdio: "inherit" });
   fs.copyFileSync(path.join(root, "mac", "AppIcon.icns"), path.join(contents, "Resources", "AppIcon.icns"));
@@ -301,7 +332,7 @@ function app(argv) {
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
   <key>AgentTownNode</key><string>${esc(process.execPath)}</string>
-  <key>AgentTownCLI</key><string>${esc(path.resolve(__filename))}</string>
+  <key>AgentTownCLI</key><string>${esc(cli)}</string>
 </dict></plist>
 `);
   try { execFileSync("codesign", ["--force", "--deep", "--sign", "-", bundle], { stdio: "ignore" }); } catch {}
@@ -310,15 +341,41 @@ function app(argv) {
   fs.rmSync(dest, { recursive: true, force: true });
   fs.renameSync(bundle, dest);
   fs.rmSync(tmp, { recursive: true, force: true });
-  if (/[\\/]_npx[\\/]/.test(__filename)) console.log("Note: this copy runs from the npx cache, which can be cleared. Install with `npm i -g agent-town` first so the app keeps working.");
   console.log(`Installed ${dest}\nOpen it from Launchpad, Spotlight or Finder, and keep it in the Dock. Quitting the app closes the town.`);
+}
+
+// agent-town update [--check]
+async function update(argv) {
+  const onlyCheck = argv.includes("--check");
+  process.stdout.write("Checking for updates… ");
+  const s = await U.check({ force: true });
+  console.log("");
+  if (s.error) die(s.error, 1);
+  if (!s.available) { console.log(s.note || `You're up to date (${s.current}).`); return; }
+  const what = s.kind === "git" ? `${s.behind} new change${s.behind > 1 ? "s" : ""} on ${s.defaultBranch}${s.summary ? `, latest: "${s.summary}"` : ""}` : `${s.latest} is out (you have ${s.current})`;
+  console.log(`Update available: ${what}.`);
+  if (s.note) { console.log(s.note); return; }
+  if (onlyCheck) { console.log(s.canApply ? "Run `agent-town update` to install it." : `Run: ${s.how}`); return; }
+  if (!s.canApply) { console.log(`This copy can't update itself. Run: ${s.how}`); return; }
+  const r = await U.apply();
+  if (!r.ok) die(r.error, 1);
+  console.log(r.to !== r.from ? `Updated Agent Town ${r.from} → ${r.to}.` : "Updated Agent Town.");
+  const was = await running();
+  if (!was) { console.log("Run `agent-town` to open it."); return; }
+  // Ask the running town to restart itself on the new code.
+  await new Promise((resolve) => {
+    const req = http.request({ host: "127.0.0.1", port: was.port, path: "/api/restart", method: "POST", headers: { "X-Agent-Town": "1", "Content-Type": "application/json" }, timeout: 3000 }, (res) => { res.resume(); res.on("end", resolve); });
+    req.on("error", resolve); req.on("timeout", () => { req.destroy(); resolve(); }); req.end("{}");
+  });
+  for (let i = 0; i < 75; i++) { await sleep(200); const now = await running(); if (now && now.pid !== was.pid) { console.log(`Your town restarted on the new version at http://127.0.0.1:${now.port}/`); return; } }
+  console.log("The town is restarting. If it doesn't come back, run `agent-town`.");
 }
 
 async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("-h") || argv.includes("--help")) { console.log(HELP); return; }
   if (argv.includes("-v") || argv.includes("--version")) { console.log(pkg.version); return; }
-  const cmds = { stop, scan, config, todos, hooks, autostart, app };
+  const cmds = { stop, scan, config, todos, hooks, autostart, app, update };
   if (cmds[argv[0]]) return cmds[argv[0]](argv.slice(1));
   return serve(argv);
 }
