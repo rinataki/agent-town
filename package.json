@@ -1,7 +1,7 @@
 {
   "name": "agent-town",
   "version": "0.3.0",
-  "description": "A brick-style pixel city where each git worktree (and Claude Code session) is a little citizen walking the sidewalks.",
+  "description": "A tiny pixel-art city where each git worktree is a little citizen walking the sidewalks, with a robot sidekick when Claude Code is working in it.",
   "license": "MIT",
   "bin": {
     "agent-town": "bin/agent-town.js"

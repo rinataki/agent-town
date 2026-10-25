@@ -1,6 +1,6 @@
 # Agent Town
 
-A tiny brick-style pixel city where every git worktree, and every Claude Code session working in one, is a little citizen walking the sidewalks. Your todos are construction sites that turn into buildings when you finish them.
+A tiny pixel-art city where every git worktree is a little citizen walking the sidewalks, and every Claude Code session working in one is the robot sidekick floating at their shoulder. Your todos are construction sites that turn into buildings when you finish them.
 
 <!-- TODO: replace with a GIF or screenshot. `npx agent-town --demo` gives you fake data that's safe to capture. -->
 ![Agent Town screenshot](docs/screenshot.png)
@@ -16,7 +16,9 @@ Each repo gets its own neighborhood. Citizens wear their district's color and sh
 | …      | Idle      | Activity in the last 3 days                                 |
 | z      | Snoozing  | Nothing for 3+ days                                         |
 
-Switch the skyline between San Francisco, New York, Los Angeles and Tokyo with the toggle in the top right.
+While Claude Code is busy in a worktree (Working or Needs you), a little robot sidekick floats beside that citizen. Its antenna glows green while Claude works and blinks orange when it's waiting on you.
+
+Switch the skyline between San Francisco, New York, Los Angeles and Tokyo with the toggle in the top right. **Pixels** switches the chunky pixel-art look on or off; labels and bubbles stay sharp either way.
 
 ### Look around in 3D
 
