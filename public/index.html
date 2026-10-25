@@ -30,6 +30,16 @@ canvas.drag{cursor:grabbing}
 button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer}
 button:hover{background:var(--hover)}
 button.on{border-color:var(--ink)}
+/* Settings: secondary display preferences live here, not in the main toolbar. */
+#settingsWrap{position:relative}
+#settingsMenu{position:absolute;right:0;top:calc(100% + 6px);z-index:9;width:250px;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:12px;opacity:0;transform:translateY(-4px);visibility:hidden;pointer-events:none;transition:opacity 120ms cubic-bezier(.2,0,0,1),transform 120ms cubic-bezier(.2,0,0,1),visibility 0s linear 120ms}
+#settingsMenu.open{opacity:1;transform:none;visibility:visible;pointer-events:auto;transition-delay:0s}
+#settingsMenu .px{font-size:10px;color:var(--muted);margin-bottom:8px}
+#settingsMenu label{display:flex;gap:10px;align-items:flex-start;cursor:pointer}
+#settingsMenu input{margin:2px 0 0;accent-color:var(--ink)}
+#settingsMenu small{display:block;color:var(--muted);margin-top:2px;line-height:1.35}
+@media (prefers-reduced-motion:reduce){#settingsMenu{transition:none;transform:none}}
+@media (max-width:760px){#settingsMenu{top:auto;bottom:calc(100% + 6px);transform:translateY(4px)}}
 .seg{display:flex;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:2px;margin-right:4px}
 .seg button{border:0;border-radius:8px;padding:5px 10px;font:700 10px Silkscreen,monospace;background:none}
 .seg button.on{background:var(--ink);color:var(--bg)}
@@ -143,9 +153,11 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
     <div class="seg" id="cities"></div>
     <button id="bLabels" class="on">Labels</button>
     <button id="bNames">Names</button>
-    <button id="bPx" class="on" title="Chunky pixel art on or off">Pixels</button>
     <button id="b3d" title="Look at the whole town in 3D">3D</button>
     <button id="bFit">Recenter</button>
+    <div id="settingsWrap"><button id="bSettings" aria-haspopup="true" aria-expanded="false" aria-controls="settingsMenu">Settings</button>
+      <div id="settingsMenu" role="group" aria-label="Display settings"><div class="px">DISPLAY</div>
+        <label><input type="checkbox" id="setPixels"><span>Pixel art style<small>Draw the town as chunky retro pixels. Off keeps it smooth.</small></span></label></div></div>
     <button id="bClose" title="Stop the town server. Your data is saved.">Close town</button>
   </div>
   <div id="v3"><canvas id="v3c"></canvas>
@@ -715,7 +727,7 @@ function distLabel(k){const D=DIST[k];if(!D.name)return;const n=agents.filter(a=
 // each). Text (labels, bubbles, name tags) is drawn afterwards at full
 // resolution so it stays readable. The Pixels button turns it off.
 const PX={on:true,lo:document.createElement("canvas"),lo3:document.createElement("canvas")};
-try{PX.on=localStorage.getItem("agentTownPixels")!=="off";}catch(e){}
+PX.on=false;try{PX.on=localStorage.getItem("agentTownPixelArt")==="on";}catch(e){}
 const pxScale=d=>Math.max(1,Math.round(1.5*d));
 function pxBegin(lo,w,h,s){const w2=Math.ceil(w/s),h2=Math.ceil(h/s);if(lo.width!==w2||lo.height!==h2){lo.width=w2;lo.height=h2;}
   const c=lo.getContext("2d");c.setTransform(1,0,0,1,0,0);c.clearRect(0,0,w2,h2);return c;}
@@ -793,8 +805,14 @@ document.getElementById("bFit").onclick=()=>{if(camAnim&&camAnim.delivery)camAni
 const bL=document.getElementById("bLabels"),bN=document.getElementById("bNames");
 bL.onclick=()=>{showLabels=!showLabels;bL.classList.toggle("on",showLabels);};
 bN.onclick=()=>{showNames=!showNames;bN.classList.toggle("on",showNames);};
-const bPx=document.getElementById("bPx");bPx.classList.toggle("on",PX.on);
-bPx.onclick=()=>{PX.on=!PX.on;bPx.classList.toggle("on",PX.on);try{localStorage.setItem("agentTownPixels",PX.on?"on":"off");}catch(e){}};
+const bSet=document.getElementById("bSettings"),setMenu=document.getElementById("settingsMenu"),setPx=document.getElementById("setPixels");
+setPx.checked=PX.on;
+setPx.onchange=()=>{PX.on=setPx.checked;try{localStorage.setItem("agentTownPixelArt",PX.on?"on":"off");}catch(e){}};
+function setSettings(open,refocus){setMenu.classList.toggle("open",open);bSet.classList.toggle("on",open);bSet.setAttribute("aria-expanded",String(open));
+  if(open)setPx.focus();else if(refocus)bSet.focus();}
+bSet.onclick=()=>setSettings(!setMenu.classList.contains("open"));
+document.addEventListener("pointerdown",e=>{if(setMenu.classList.contains("open")&&!e.target.closest("#settingsWrap"))setSettings(false);});
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&setMenu.classList.contains("open")){e.stopPropagation();setSettings(false,true);}},true);
 
 // ---------- todos: construction sites ----------
 // Each open todo is a construction site on an empty lot in its neighborhood;
