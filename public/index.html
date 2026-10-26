@@ -249,7 +249,7 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
         <hr><button id="bClose" title="Stop the town server. Your data is saved.">Close town…</button></div></div>
   </div>
   <div id="addSlot" data-open="false">
-    <button id="addEntry" aria-expanded="false" aria-controls="addTodo" title="Add a todo. It breaks ground as a new building."><span class="plus" aria-hidden="true">+</span>Add todo<kbd>N</kbd></button>
+    <button id="addEntry" aria-expanded="false" aria-controls="addTodo" title="Add a todo. Errands grow as sprouts in your gardens; repo todos break ground."><span class="plus" aria-hidden="true">+</span>Add todo<kbd>N</kbd></button>
     <form id="addTodo" autocomplete="off" aria-label="New todo">
       <div class="lab">NEW TODO</div>
       <input id="atTitle" aria-label="Todo title" aria-describedby="todoError" required placeholder="What needs doing?" maxlength="200">
@@ -843,7 +843,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
   ctx.setTransform(D2*cam.z,0,0,D2*cam.z,D2*cam.ox,D2*cam.oy);ctx.imageSmoothingEnabled=true;
   drawSky();ctx.drawImage(ground,-GOX,-GOY,GW,GH);drawDropHint();
   if(waterCells.length)for(let i=0;i<10;i++){const c=waterCells[Math.floor(hr(i,33)*waterCells.length)],x=c[0]+hr(i,31)*.5,y=c[1]+hr(i,32)*.8,a=(Math.sin(T*1.5+i)+1)/2;poly([[x,y],[x+.4,y],[x+.4,y+.06],[x,y+.06]],`rgba(255,255,255,${.15+a*.45})`);}
-  const objs=statics.slice();for(const L of libs)objs.push({k:L.cx+L.cy+(L.items.length>CAP?1.6:1),draw:()=>drawLib(L)});for(const st of sites)objs.push({k:st.cx+st.cy+1,draw:()=>drawSite(st)});agents.forEach(a=>{if(!a.hidden)objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)});});cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
+  const objs=statics.slice();for(const L of libs)objs.push({k:L.cx+L.cy+(L.items.length>CAP?1.6:1),draw:()=>drawLib(L)});for(const c of GRASS)objs.push({k:c.cx+c.cy+.5,draw:()=>drawGrass(c)});for(const st of sites)if(!st.offMap)objs.push({k:st.cx+st.cy+1,draw:()=>drawSite(st)});agents.forEach(a=>{if(!a.hidden)objs.push({k:a.x+a.y,draw:()=>drawFig(a,T)});});cars.forEach(c=>objs.push({k:c.x+c.y,draw:()=>drawCar(c)}));
   if(THEME.boat)objs.push({k:THEME.boat.x+.4+boat.y,draw:drawBoat});objs.sort((p,q)=>p.k-q.k);for(const o of objs)o.draw();drawPicks();
   for(const p of smoke){const[sx,sy]=iso(p.x,p.y,p.z);const s=4+p.l*3;ctx.fillStyle=`rgba(200,200,205,${Math.max(0,.75-p.l*.19)})`;ctx.fillRect(sx-s/2,sy-s/2,s,s);}
   drawUnlocks();
@@ -858,7 +858,7 @@ function frame(now){const dt=Math.min(.05,(now-last)/1000);last=now;T+=dt;
 const toWorld=(mx,my)=>[(mx-cam.ox)/cam.z,(my-cam.oy)/cam.z];
 function pick(mx,my){const[wx,wy]=toWorld(mx,my);let best=null,bk=-1e9;
   for(const a of agents){if(a.hidden)continue;const[sx,sy]=iso(a.x,a.y,0);if(Math.abs(wx-sx)<9&&wy<sy+4&&wy>sy-a.hop-30&&a.x+a.y>bk){best=a;bk=a.x+a.y;}}
-  if(best)return best;for(const st of sites.concat(libs)){const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-(st.isLib?42:30))return st;}return null;}
+  if(best)return best;for(const st of sites.concat(libs)){if(st.offMap)continue;const[sx,sy]=iso(st.x,st.y,0);if(Math.abs(wx-sx)<16&&wy<sy+9&&wy>sy-(st.isLib?42:30))return st;}return null;}
 let drag=null;
 cv.addEventListener("pointerdown",e=>{if(camAnim&&camAnim.delivery)camAnim=null;drag={x:e.clientX,y:e.clientY,ox:cam.ox,oy:cam.oy,moved:false};cv.setPointerCapture(e.pointerId);});
 cv.addEventListener("pointermove",e=>{const r=cv.getBoundingClientRect();
@@ -929,35 +929,101 @@ function computeLots(){const keep=ctx;ctx=document.createElement("canvas").getCo
     cells.sort((p,q)=>hid(p)-hid(q)||hr(p[0],p[1],5)-hr(q[0],q[1],5));LOTS[k]=cells;}
   for(const id in lotOf)delete lotOf[id];}
 
+// Errands (todos without a repo) are sprouts in a garden, not construction
+// sites. A garden is one of your categories (@Home, @Health…) or Personal for
+// everything else. A finished errand leaves the map; the grass it grew stays,
+// counted from the completion ledger (smallWins), so it survives the todo.
+let CATS=["Home","Health","Admin","Learning","Social"],WINS={total:0,byArea:{}},GRASS=[],GHOME={},GWPREV=null;
+const GARDEN_COLORS=["#2f9e44","#e64980","#f08c00","#1c7ed6","#0c8599","#d6336c","#5c940d","#ae3ec9","#e8590c","#3b5bdb","#c2255c","#66a80f"];
+const gardenOf=t=>{const a=t.area?String(t.area).toLowerCase():"";return(a&&CATS.find(c=>c.toLowerCase()===a))||"Personal";};
+const gardenColor=g=>{const i=CATS.indexOf(g);return i<0?PERSONAL:GARDEN_COLORS[i%GARDEN_COLORS.length];};
+const gardenKey=g=>g==="Personal"?"personal":"g:"+g;
+// Grass per garden. Repo todos are logged too but keep their own visuals;
+// an @area that is neither a repo nor a category counts toward Personal.
+function gardenWins(){const out={},repos=new Set(Object.keys(slotOf).map(r=>r.toLowerCase()));
+  for(const[k,n]of Object.entries(WINS.byArea||{})){if(k&&repos.has(k))continue;const g=(k&&CATS.find(c=>c.toLowerCase()===k))||"Personal";out[g]=(out[g]||0)+n;}
+  return out;}
+const freeLots=(k,taken)=>(LOTS[k]||[]).filter(l=>!RESERVED.has(l.join(","))).length-(taken[k]||0);
+// Each garden gets its own repo-free district when there is one.
+function gardenSlot(g,home,taken){if(home[g]&&freeLots(home[g],taken)>0)return home[g];
+  const mine=new Set(Object.values(home)),k=SLOTS.find(k=>!DIST[k].name&&!mine.has(k)&&freeLots(k,taken)>0)||personalSlot(taken);
+  if(!home[g])home[g]=k;return k;}
+
 function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sites.map(st=>[st.id,st]));
   // Finished: the last week's, at most 8 (checklist items have no finish time, so they count as recent).
   const fin=TODOS.filter(t=>t.done&&(!t.doneAt||now-Date.parse(t.doneAt)<7*864e5)).sort((p,q)=>String(q.doneAt||"").localeCompare(String(p.doneAt||""))).slice(0,8);
   const vis=TODOS.filter(t=>!t.done).concat(fin).sort((p,q)=>(p.done-q.done)||String(p.due||"9").localeCompare(String(q.due||"9")));
-  const placed=[],taken={},busy=new Set();OVERFLOW=0;
+  const placed=[],taken={},busy=new Set(),home={},offMap=[],GW=gardenWins();OVERFLOW=0;
+  const isErrand=t=>!(t.area&&slotOf[t.area]);
+  // Give gardens a home in a fixed order so sprouts don't hop districts between refreshes.
+  for(const g of["Personal",...CATS])if(vis.some(t=>!t.done&&isErrand(t)&&gardenOf(t)===g)||(GW[g]||0)>0)gardenSlot(g,home,taken);
   for(const t of vis){let d=t.area&&slotOf[t.area]?slotOf[t.area]:null,match=null,best=0;
-    // No repo (or an area that isn't one): a personal todo. It gets its own
-    // corner of town and no citizen comes to build it; it's yours to do.
-    const personal=!d;
+    // No repo (or an area that isn't one): an errand. No citizen comes to
+    // build it; it's yours to do.
+    const personal=!d,g=personal?gardenOf(t):null;
+    if(personal&&t.done){offMap.push(t);continue;}
     if(!personal){
       for(const a of agents){if(a.d!==d)continue;const sc=similar(a.title,t.title);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
       if(!match&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;}
-    else d=personalSlot(taken);
+    else d=gardenSlot(g,home,taken);
     const lots=LOTS[d]||[];taken[d]=taken[d]||0;
     const used=new Set([...RESERVED,...placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy)]);
     let lot=lotOf[t.id]&&lots.some(l=>l[0]===lotOf[t.id][0]&&l[1]===lotOf[t.id][1])&&!used.has(lotOf[t.id].join(","))?lotOf[t.id]:lots.find(l=>!used.has(l.join(",")));
     if(!lot){OVERFLOW++;continue;}
     lotOf[t.id]=lot;taken[d]++;if(match&&!t.done)busy.add(match);
     const old=prev.get(t.id);
-    placed.push({isSite:true,id:t.id,t,title:t.title,d,personal,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
+    placed.push({isSite:true,id:t.id,t,title:t.title,d,personal,g,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
       agent:t.done?null:match,fresh:t.done&&((old&&!old.t.done)||(t.doneAt&&now-Date.parse(t.doneAt)<864e5))});}
-  sites=placed;siteById.clear();sites.forEach(st=>siteById.set(st.id,st));
+  // Finished errands stay in the panel (so you can reopen them) but aren't drawn.
+  for(const t of offMap){const g=gardenOf(t),d=home[g]||gardenSlot(g,home,taken),L=DIST[d].lab;
+    placed.push({isSite:true,offMap:true,id:t.id,t,title:t.title,d,personal:true,g,cx:Math.floor(L[0]),cy:Math.floor(L[1]),x:L[0],y:L[1],hop:0,drop:0,overdue:false,agent:null,fresh:false});}
+  sites=placed;siteById.clear();sites.forEach(st=>siteById.set(st.id,st));GHOME=home;
   agents.forEach(a=>a.site=null);sites.forEach(st=>{if(st.agent)st.agent.site=st;});
-  CRANE=QUESTS.ground?sites.filter(st=>!st.t.done).sort((p,q)=>(LOTS[q.d]||[]).length-(LOTS[p.d]||[]).length)[0]||null:null;}
+  CRANE=QUESTS.ground?sites.filter(st=>!st.t.done&&!st.personal).sort((p,q)=>(LOTS[q.d]||[]).length-(LOTS[p.d]||[]).length)[0]||null:null;
+  placeGrass(placed,home,GW);}
+
+// Grass: each small win is a tuft on a free cell of its garden's district,
+// four per cell; once every cell is full, flowers open in the garden's color.
+// Past that the count keeps going (panel) but the drawing stops growing.
+function placeGrass(placed,home,GW){const t0=performance.now(),first=GWPREV===null,old=new Map(GRASS.map(c=>[c.key,c]));GRASS=[];
+  const used=new Set([...RESERVED,...placed.filter(st=>!st.offMap).map(st=>st.cx+","+st.cy)]),byD={};
+  for(const g of["Personal",...CATS]){if((GW[g]||0)>0&&home[g])(byD[home[g]]=byD[home[g]]||[]).push(g);}
+  for(const d in byD){const cells=(LOTS[d]||[]).filter(l=>!used.has(l.join(","))),gs=byD[d],share=Math.max(1,Math.floor(cells.length/gs.length));
+    gs.forEach((g,gi)=>{const mine=cells.slice(gi*share,(gi+1)*share),n=GW[g],cap=mine.length*4;
+      const grew=!first&&n>((GWPREV||{})[g]||0),newest=n-1<cap?n-1:Math.min(n-1-cap,cap-1);
+      mine.forEach(([cx,cy],i)=>{const tufts=Math.min(4,Math.max(0,n-i*4)),flowers=Math.min(4,Math.max(0,n-cap-i*4));if(!tufts)return;
+        const key=g+"|"+cx+","+cy,o=old.get(key),c={key,g,d,cx,cy,x:cx+.5,y:cy+.5,tufts,flowers,pop:o?o.pop:null};
+        if(grew&&Math.floor(newest/4)===i)c.pop={idx:newest%4,flower:n>cap,t0};
+        GRASS.push(c);});});}
+  GWPREV=GW;}
+function drawGrass(c){const x=c.cx,y=c.cy,now=performance.now(),Q=[[.27,.3],[.7,.26],[.3,.72],[.73,.7]];
+  // A soft lawn patch under the tufts; it fills in as the cell does.
+  // Lighter than park grass and outlined, so it reads on plazas and parks alike.
+  const r=.16+.085*c.tufts;poly([[x+.5-r,y+.5-r],[x+.5+r,y+.5-r],[x+.5+r,y+.5+r],[x+.5-r,y+.5+r]],"#a9e07a","rgba(47,110,30,.45)");
+  for(let i=0;i<c.tufts;i++){const[u,v]=Q[i],px=x+u+(hr(x,y,i)-.5)*.1,py=y+v+(hr(y,x,i)-.5)*.1;
+    let k=1;if(c.pop&&!c.pop.flower&&c.pop.idx===i&&!motionPreference.matches)k=unit((now-c.pop.t0)/700);
+    const h=(.42+.16*hr(px,py,7))*(1-Math.pow(1-k,3)),sw=Math.sin(T*1.8+px*2+py)*.03;
+    for(const[dx,dy,col,hh]of[[-.08,.03,"#3f9a2a",.95],[-.02,-.06,"#5cc23a",1.25],[.05,.0,"#7fd84f",1.1],[.09,.05,"#4fae31",.85]])
+      poly([[px+dx-.045,py+dy,0],[px+dx+.045,py+dy,0],[px+dx*1.7+sw,py+dy*1.7,h*hh]],col,"rgba(30,80,20,.35)");
+    if(i<c.flowers){let f=1;if(c.pop&&c.pop.flower&&c.pop.idx===i&&!motionPreference.matches)f=unit((now-c.pop.t0)/700);
+      if(f>0){box(px,py,0,.03,.03,.5*f,"#3f8f2f");box(px-.07,py-.07,.5*f,.14,.14,.09,gardenColor(c.g));box(px-.03,py-.03,.59*f,.06,.06,.03,"#ffe066");}}}
+  if(c.pop&&!motionPreference.matches){const age=(now-c.pop.t0)/1000;if(age<1.4){const[a,b]=iso(x+.5,y+.5,.6);
+      for(let i=0;i<6;i++){const kk=(age/1.4+i/6)%1;ctx.fillStyle=i%2?"#8ce99a":"#ffe066";ctx.globalAlpha=1-age/1.4;ctx.fillRect(a+Math.cos(i*1.1)*kk*12,b-kk*12,2,2);}ctx.globalAlpha=1;}}}
+// A sprout in a small garden bed, with a tag in its garden's color.
+function drawSprout(st){const x=st.cx,y=st.cy,c=siteColor(st),sw=Math.sin(T*1.6+x*1.3+y)*.04;
+  box(x+.2,y+.2,0,.6,.6,.1,"#8a5a32");
+  poly([[x+.26,y+.26,.1],[x+.74,y+.26,.1],[x+.74,y+.74,.1],[x+.26,y+.74,.1]],"#5e3f22");
+  box(x+.47,y+.47,.1,.06,.06,.5,"#3f8f2f");
+  poly([[x+.5,y+.5,.52],[x+.82+sw,y+.44,.78],[x+.6,y+.5,.9]],"#5cc23a","rgba(30,80,20,.4)");
+  poly([[x+.5,y+.5,.58],[x+.2+sw,y+.56,.86],[x+.42,y+.5,.98]],"#7fd84f","rgba(30,80,20,.4)");
+  box(x+.76,y+.24,0,.03,.03,.42,"#8a5a32");box(x+.7,y+.22,.32,.16,.03,.12,c);
+  if(st.overdue){const on=Math.sin(T*6)>0;frustum(x+.7,y+.96,0,.24,.24,.5,.1,on?"#ff6a00":"#b84a00");box(x+.78,y+1.04,.22,.08,.08,.07,"#fff");
+    if(on){const[a,b]=iso(x+.82,y+1.08,.6);ctx.fillStyle="rgba(255,120,0,.35)";ctx.beginPath();ctx.arc(a,b,7,0,7);ctx.fill();}}}
 
 // Personal todos go to districts no repo uses first, then the town square
 // (center block), then wherever there's room.
 const PERSONAL="#9c36b5";
-const siteColor=st=>st.personal?PERSONAL:DIST[st.d].color;
+const siteColor=st=>st.personal?gardenColor(st.g):DIST[st.d].color;
 function personalSlot(taken){const free=k=>(LOTS[k]||[]).filter(l=>!RESERVED.has(l.join(","))).length-(taken[k]||0);
   const open=SLOTS.filter(k=>!DIST[k].name&&free(k)>0);if(open.length)return open[0];
   if(free("d3")>0)return"d3";return SLOTS.slice().sort((p,q)=>free(q)-free(p))[0];}
@@ -982,7 +1048,7 @@ function drawSite(st){
     else if(age>=450&&age<670){const[x,y]=iso(st.x,st.y,0),s=1-.03*Math.sin((age-450)/220*Math.PI);ctx.translate(x,y);ctx.scale(1,s);ctx.translate(-x,-y);}}
   drawSiteBody(st);ctx.restore();
 }
-function drawSiteBody(st){const x=st.cx,y=st.cy,c=siteColor(st);
+function drawSiteBody(st){if(st.offMap)return;if(st.personal&&!st.t.done)return drawSprout(st);const x=st.cx,y=st.cy,c=siteColor(st);
   if(st.t.done){const h=1.3+hr(x,y,3)*1.5;box(x+.12,y+.12,0,.76,.76,h,c,true);windows(x+.12,y+.12,0,.76,.76,h,"#fdf6e3",{dens:1.4,lit:.25});door(x+.12,y+.12,.76,.76,c);
     box(x+.7,y+.2,h,.04,.04,.7,"#555");poly([[x+.74,y+.2,h+.7],[x+.74,y+.2,h+.45],[x+.74,y+.55,h+.57]],"#ffd43b");
     if(st.fresh){const[a,b]=iso(x+.5,y+.5,h+.9);for(let i=0;i<7;i++){const k=(T*.8+i/7)%1;ctx.fillStyle=NEON[i%NEON.length];ctx.globalAlpha=1-k;ctx.fillRect(a+Math.cos(i*.9)*k*16,b-k*14+Math.sin(i*1.7)*4,2.2,2.2);}ctx.globalAlpha=1;}
@@ -999,10 +1065,10 @@ function drawSiteBody(st){const x=st.cx,y=st.cy,c=siteColor(st);
   if(st.overdue){const on=Math.sin(T*6)>0;frustum(x+.7,y+.96,0,.24,.24,.5,.1,on?"#ff6a00":"#b84a00");box(x+.78,y+1.04,.22,.08,.08,.07,"#fff");
     if(on){const[a,b]=iso(x+.82,y+1.08,.6);ctx.fillStyle="rgba(255,120,0,.35)";ctx.beginPath();ctx.arc(a,b,7,0,7);ctx.fill();}}}
 
-function siteMarkers(){for(const st of sites){if(st.t.done)continue;const[sx,sy0]=iso(st.x,st.y,2.1),sy=sy0+Math.sin(T*2+st.cx)*1.5,col=st.overdue?"#e8590c":siteColor(st);
+function siteMarkers(){for(const st of sites){if(st.t.done||st.offMap)continue;const[sx,sy0]=iso(st.x,st.y,st.personal?1.3:2.1),sy=sy0+Math.sin(T*2+st.cx)*1.5,col=st.overdue?"#e8590c":siteColor(st);
   ctx.fillStyle=st.overdue&&Math.sin(T*6)>0?"#fff1e6":"#fff";ctx.strokeStyle=col;ctx.lineWidth=1.3;rr(sx-9,sy-12,18,14,4);ctx.fill();ctx.stroke();
   ctx.beginPath();ctx.moveTo(sx-3,sy+2);ctx.lineTo(sx,sy+6);ctx.lineTo(sx+3,sy+2);ctx.fill();ctx.stroke();ctx.fillRect(sx-3.5,sy+.6,7,2);
-  ctx.font="9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=col;ctx.fillText("🚧",sx,sy-5);ctx.textAlign="left";ctx.textBaseline="alphabetic";}}
+  ctx.font="9px sans-serif";ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle=col;ctx.fillText(st.personal?"🌱":"🚧",sx,sy-5);ctx.textAlign="left";ctx.textBaseline="alphabetic";}}
 // Quest unlocks: sun, balloon, blimp and glowing lamps.
 function drawSky(){if(!QUESTS.morning)return;const[a,b]=iso(-7,7,24);const g=ctx.createRadialGradient(a,b,4,a,b,70);
   g.addColorStop(0,"rgba(255,214,102,.9)");g.addColorStop(.35,"rgba(255,190,80,.3)");g.addColorStop(1,"rgba(255,190,80,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(a,b,70,0,7);ctx.fill();
@@ -1203,7 +1269,7 @@ const QUEST_DEFS=[
   body:()=>`<div id="cands" class="hint">Looking in your usual code folders…</div><div class="hint">Or run <code>agent-town config add ~/code/my-app</code></div>`},
  {k:"tabs",t:"📚 Clear your tabs",s:"Park 5 tabs in your town.",u:"a bookmobile on the streets",
   body:()=>`Copy a link, click anywhere on this page and press <b>⌘V</b> (Ctrl+V). Add a note about why you saved it and pick a neighborhood. It goes on that library's shelf; ✓ archives it when you're done.<br><span class="hint">${Math.min(5,INFO.linksEver||0)}/5 parked so far.</span>`},
- {k:"ground",t:"Break ground",s:"Connect your todos. Each becomes a construction site.",u:"a crane on the skyline",
+ {k:"ground",t:"Break ground",s:"Connect your todos. Errands sprout in your gardens; repo todos break ground.",u:"a crane on the skyline",
   body:()=>`Type one into <b>Add a todo</b> in the side panel, or tell Claude <code>/agent-town:town add Fix login @my-app</code>. They're saved in <code>${esc(INFO.todosFile||"TODO.md")}</code>, a plain checklist you can edit anywhere.<br><br>Keep todos in Notion, Linear or Things? Run <code>/agent-town:setup</code> and Claude imports them.<br><br><button class="sm" id="starter">Create a starter list</button>`},
  {k:"wake",t:"Wake the town",s:"Light citizens up live as Claude works.",u:"glowing street lamps",
   body:()=>`Opt-in Claude Code hooks tell this local server when a session is working, needs you, or stops. Nothing goes anywhere else. Install the plugin and run <code>/agent-town:setup</code>, or turn them on directly:<pre>agent-town hooks on</pre>`},
@@ -1249,16 +1315,18 @@ function todosHtml(){const open=sites.filter(st=>!st.t.done),done=sites.filter(s
   if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more waiting for an empty lot.</p>`;
   if(done.length){h+=`<h3><span class="dot" style="background:#2f9e44"></span>Finished this week <span style="color:var(--muted);font-weight:400">${done.length}</span></h3>`;for(const st of done)h+=row(st,"✓");}
   return h;}
-function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.overdue?"#e8590c":"#a0743f";
-  cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>${t.done?"Finished":st.overdue?"Overdue":"Under construction"}</span>
+function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.overdue?"#e8590c":st.personal?"#2f9e44":"#a0743f";
+  cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>${t.done?(st.personal?"Done · grass grown":"Finished"):st.overdue?"Overdue":st.personal?"Growing":"Under construction"}</span>
   <h2>${esc(t.title)}</h2><dl>
-  <dt>${st.personal?"For":"Neighborhood"}</dt><dd><span class="dot" style="background:${siteColor(st)}"></span> ${st.personal?"You (personal)":esc(D.name)}</dd>
+  <dt>${st.personal?"Garden":"Neighborhood"}</dt><dd><span class="dot" style="background:${siteColor(st)}"></span> ${st.personal?esc(st.g):esc(D.name)}</dd>
   ${t.due?`<dt>Due</dt><dd>${esc(t.due)}${st.overdue?" · overdue":""}</dd>`:""}
   <dt>From</dt><dd>${esc(t.source||"todos")}</dd>
   ${st.agent?`<dt>Builder</dt><dd>${esc(st.agent.title)}</dd>`:""}</dl>
   <button class="open" id="doneBtn">${t.done?"Reopen":"Mark done"}</button>${/^https?:\/\//.test(t.link||"")?`<a class="open ghost" href="${esc(t.link)}" target="_blank" rel="noopener noreferrer">Open ↗</a>`:""}`;
   document.getElementById("doneBtn").onclick=()=>{
-    if(DEMO){t.done=!t.done;t.doneAt=t.done?new Date().toISOString():null;applySites(TODOS);buildPanel();select(siteById.get(t.id),false);return;}
+    if(DEMO){t.done=!t.done;t.doneAt=t.done?new Date().toISOString():null;
+      if(st.personal){const k=t.area?String(t.area).toLowerCase():"";WINS.byArea[k]=Math.max(0,(WINS.byArea[k]||0)+(t.done?1:-1));}
+      applySites(TODOS);buildPanel();select(siteById.get(t.id),false);return;}
     post("api/todo",{id:t.id,done:!t.done}).then(()=>poll(true));};
   card.style.display="block";if(fly)follow=st;}
 
@@ -1269,14 +1337,18 @@ const atChips=document.getElementById("atChips"),atHint=document.getElementById(
 let atAreaValue="";const atArea={get value(){return atAreaValue;}};
 const repoColor=r=>{const k=slotOf[r];return k&&DIST[k]?DIST[k].color:"#868e96";};
 const bldIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 1l5 2.5v6L6 12 1 9.5v-6z" fill="${c}"/><path d="M6 6l5-2.5v6L6 12z" fill="rgba(0,0,0,.2)"/><path d="M1 3.5L6 1l5 2.5L6 6z" fill="rgba(255,255,255,.3)"/></svg>`;
+const sproutIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><path d="M6 10.4V6" stroke="#2f9e44" stroke-width="1.3"/><path d="M6 7.2C6 4.6 3.8 3.4 1.4 3.6 1.5 6 3.4 7.2 6 7.2z" fill="#5cb83c"/><path d="M6 6.2c0-2.4 1.9-3.6 4.6-3.4C10.5 5 8.6 6.2 6 6.2z" fill="#74c043"/><rect x="2.6" y="10" width="6.8" height="1.8" rx=".7" fill="${c}"/></svg>`;
 const youIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="4" r="2.6" fill="${c}"/><path d="M1.5 11.5a4.5 4.5 0 0 1 9 0z" fill="${c}"/></svg>`;
-function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),key=names.join("|")+"|"+names.map(repoColor).join("");if(key===atKey)return;atKey=key;
-  if(atAreaValue&&!names.includes(atAreaValue))atAreaValue="";
-  atChips.innerHTML=[["","Personal",youIcon(PERSONAL)],...names.map(n=>[n,n,bldIcon(repoColor(n))])].map(([v,l,ic],i)=>
+// A category with the same name as a repo would be ambiguous; the repo wins.
+const chipCats=names=>{const lower=new Set(names.map(n=>n.toLowerCase()));return CATS.filter(c=>!lower.has(c.toLowerCase()));};
+function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),cats=chipCats(names),key=names.join("|")+"|"+names.map(repoColor).join("")+"|"+cats.join(",");if(key===atKey)return;atKey=key;
+  if(atAreaValue&&!names.includes(atAreaValue)&&!cats.includes(atAreaValue))atAreaValue="";
+  atChips.innerHTML=[["","Personal",youIcon(PERSONAL)],...cats.map(c=>[c,c,sproutIcon(gardenColor(c))]),...names.map(n=>[n,n,bldIcon(repoColor(n))])].map(([v,l,ic],i)=>
     `<input type="radio" name="atArea" id="atA${i}" value="${esc(v)}"${v===atAreaValue?" checked":""}><label for="atA${i}">${ic}${esc(l)}</label>`).join("");
   updAdd();}
 function updAdd(){atAdd.disabled=addingTodo||!document.getElementById("atTitle").value.trim();
-  atHint.innerHTML=atAreaValue?`Lands in <b>${esc(atAreaValue)}</b>`:`Lands in <b>your personal corner</b>`;}
+  const cat=!atAreaValue||CATS.includes(atAreaValue);
+  atHint.innerHTML=cat?`Plants a sprout in <b>${esc(atAreaValue||"Personal")}</b>`:`Breaks ground in <b>${esc(atAreaValue)}</b>`;}
 atChips.addEventListener("change",e=>{atAreaValue=e.target.value;updAdd();});
 document.getElementById("atTitle").addEventListener("input",updAdd);
 function openAdd(open,refocus=true){addSlot.dataset.open=open;addEntry.setAttribute("aria-expanded",String(open));
@@ -1312,7 +1384,7 @@ function confirmTodo(todo,origin){
   const now=performance.now(),st=siteById.get(todo.id),area=todo.area||"Personal";
   recentTasks.set(todo.id,now+2500);receiptTarget=st?todo.id:null;
   receiptCount=receiptArea===area&&now-receiptAt<2000?receiptCount+1:1;receiptArea=area;receiptAt=now;
-  document.getElementById("receiptText").textContent=receiptCount>1?`✓ ${receiptCount} tasks added to ${area}.${st?"":" Saved, waiting for an empty lot."}${DEMO?" (demo only)":""}`:`✓ Added “${todo.title}” to ${area}${st?" — construction site ready.":" — saved, waiting for an empty lot."}${DEMO?" (demo only)":""}`;
+  document.getElementById("receiptText").textContent=receiptCount>1?`✓ ${receiptCount} tasks added to ${area}.${st?"":" Saved, waiting for an empty spot."}${DEMO?" (demo only)":""}`:`✓ Added “${todo.title}” to ${area}${st?(st.personal?" — sprout planted.":" — construction site ready."):" — saved, waiting for an empty spot."}${DEMO?" (demo only)":""}`;
   document.getElementById("receiptShow").hidden=!st;receipt.hidden=false;receiptExpiry();
   if(st&&!document.hidden){deliveries.push({id:todo.id,origin,t0:now,flight:!motionPreference.matches&&!V3.on});if(deliveries.length>12)deliveries.shift();}
   buildPanel();
@@ -1375,7 +1447,8 @@ AT.onsubmit=async e=>{e.preventDefault();if(addingTodo)return;
   }catch(err){error.textContent=`Couldn't confirm this task. ${err.message||"Connection unavailable."} Your draft is kept. Check the list before retrying.`;}
   finally{addingTodo=false;button.textContent="Add";AT.removeAttribute("aria-busy");updAdd();}
 };
-function applyExtras(d,first){renderAreas();QUESTS=d.quests||{};
+function applyExtras(d,first){if(d.config&&Array.isArray(d.config.categories))CATS=d.config.categories;WINS=d.smallWins||{total:0,byArea:{}};
+  renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
   if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
   if(first&&(!QUEST_DEFS.every(x=>QUESTS[x.k]))&&d.sample!=="demo"&&innerWidth>760)QB.classList.remove("min");
@@ -1439,15 +1512,15 @@ function faceHtml(a){const S=STAT[a.st],lab=`${a.title} · ${S.label}`;
   return `<button class="face${a===sel?" sel":""}" data-id="${esc(a.id)}" title="${esc(lab)}" aria-label="${esc(lab)}">${faceSvg(a)}<span class="st" style="background:${S.color}" aria-hidden="true">${STAT_ICON[a.st]}</span></button>`;}
 function todoRow(st){const fresh=(recentTasks.get(st.id)||0)>performance.now(),done=st.t.done;
   return `<div class="row trow${done?" donerow":""}${sel===st?" sel":""}${fresh?" task-new":""}" data-site="${esc(st.id)}" style="animation-delay:-${Math.max(0,2500-((recentTasks.get(st.id)||0)-performance.now()))}ms"><span class="t">${esc(st.t.title)}</span><span class="s">${fresh?"✓ Added":done?"✓":dueText(st.t)}</span></div>`;}
-function hoodCard(key,name,color,icon,people,todoSites,nameAttr){
+function hoodCard(key,name,color,icon,people,todoSites,nameAttr,o={}){const L=Object.assign({open:"UNDER CONSTRUCTION",done:"FINISHED THIS WEEK",none:"No todos here yet"},o);
   const open=todoSites.filter(st=>!st.t.done),done=todoSites.filter(st=>st.t.done),need=people.filter(a=>a.st==="waiting").length,folded=HOOD_FOLD.has(key);
   const shown=people.slice(0,14);
   return `<section class="hood${folded?" folded":""}" data-hood="${esc(key)}" style="--c:${color}">
     <div class="hoodH">${icon}<button class="nm" ${nameAttr} title="Show on the map">${esc(name)}</button>${need?`<span class="badge">${need} needs you</span>`:""}<span class="sp"></span>
-      <span class="cnt" title="${people.length} citizen${people.length===1?"":"s"}">${people.length||""}</span>
+      ${L.wins?`<span class="cnt wins" title="${L.wins} small win${L.wins===1?"":"s"} so far">🌱 ${L.wins}</span>`:`<span class="cnt" title="${people.length} citizen${people.length===1?"":"s"}">${people.length||""}</span>`}
       <button class="fold" data-fold="${esc(key)}" aria-expanded="${!folded}" aria-label="${folded?"Unfold":"Fold"} ${esc(name)}">▾</button></div>
     ${people.length?`<div class="crowd">${shown.map(faceHtml).join("")}${people.length>shown.length?`<span class="more">+${people.length-shown.length}</span>`:""}</div>`:""}
-    <div class="hbody"><div><div class="hrows">${open.length?`<div class="lab">UNDER CONSTRUCTION</div>`+open.map(todoRow).join(""):`<div class="none">No todos here yet</div>`}${done.length?`<div class="lab">FINISHED THIS WEEK</div>`+done.map(todoRow).join(""):""}</div></div></div></section>`;}
+    <div class="hbody"><div><div class="hrows">${open.length?`<div class="lab">${L.open}</div>`+open.map(todoRow).join(""):`<div class="none">${L.none}</div>`}${done.length?`<div class="lab">${L.done}</div>`+done.map(todoRow).join(""):""}</div></div></div></section>`;}
 function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const known=loaded&&!LOAD;
   const ORDER=["waiting","working","review","shipped","idle","snoozing"];let h="";
   if(known&&agents.length){
@@ -1463,8 +1536,11 @@ function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const
   keys.sort((p,q)=>needIn(q)-needIn(p)||agents.filter(a=>a.d===q).length-agents.filter(a=>a.d===p).length);
   for(const k of keys){const D=DIST[k],people=agents.filter(a=>a.d===k).sort((p,q)=>STAT[p.st].order-STAT[q.st].order||Date.parse(q.last)-Date.parse(p.last));
     h+=hoodCard(k,D.name,D.color,bldIcon(D.color),people,sites.filter(st=>!st.personal&&st.d===k),`data-dist="${k}"`);}
-  const mine=sites.filter(st=>st.personal);
-  h+=hoodCard("personal","Personal",PERSONAL,youIcon(PERSONAL),[],mine,mine.length?`data-site="${esc(mine[0].id)}"`:"");
+  // Gardens: Personal always, a category once it has something in it.
+  const GW=gardenWins();
+  for(const g of["Personal",...CATS]){const mine=sites.filter(st=>st.personal&&st.g===g),n=GW[g]||0;if(g!=="Personal"&&!mine.length&&!n)continue;
+    const go=mine.find(st=>!st.offMap)||mine[0],c=gardenColor(g);
+    h+=hoodCard(gardenKey(g),g,c,g==="Personal"?youIcon(c):sproutIcon(c),[],mine,go?`data-site="${esc(go.id)}"`:"",{open:"GROWING",done:"DONE THIS WEEK · GRASS STAYS",none:n?"All done here":"Nothing growing yet",wins:n});}
   if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more todo${OVERFLOW===1?"":"s"} waiting for an empty lot.</p>`;
   h+=`<div class="links">${linksHtml()}</div>`;
   const L=document.getElementById("list");L.innerHTML=h;
@@ -1476,7 +1552,7 @@ function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const
     const r=e.target.closest(".row");if(!r||r.dataset.link)return;if(r.dataset.site)select(siteById.get(r.dataset.site),true);};
 }
 // After a confirmed add, the todo's neighborhood card glows in its color.
-function flashHood(todo){const st=siteById.get(todo.id),key=st?(st.personal?"personal":st.d):null;if(!key)return;
+function flashHood(todo){const st=siteById.get(todo.id),key=st?(st.personal?gardenKey(st.g):st.d):null;if(!key)return;
   const card=document.querySelector(`.hood[data-hood="${key}"]`);if(!card)return;
   card.scrollIntoView({block:"nearest",behavior:motionPreference.matches?"auto":"smooth"});
   card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),600);}
@@ -1485,7 +1561,7 @@ const jump=document.getElementById("jump"),jumpList=document.getElementById("jum
 function jumpSearch(){const q=jump.value.trim().toLowerCase();jumpHits=[];
   if(q){for(const k of SLOTS){const D=DIST[k];if(D.name&&D.name.toLowerCase().includes(q))jumpHits.push({kind:"Neighborhood",t:D.name,color:D.color,go:()=>select(distObj(k),true)});}
     for(const a of agents)if(!a.hidden&&(a.title+" "+a.repo+" "+(a.branch||"")).toLowerCase().includes(q))jumpHits.push({kind:STAT[a.st].label,t:a.title,sub:a.repo,color:STAT[a.st].color,go:()=>select(a,true)});
-    for(const st of sites)if(st.t.title.toLowerCase().includes(q))jumpHits.push({kind:st.t.done?"Finished todo":"Todo",t:st.t.title,color:siteColor(st),go:()=>select(st,true)});}
+    for(const st of sites)if(st.t.title.toLowerCase().includes(q))jumpHits.push({kind:st.t.done?"Finished todo":st.personal?"Errand":"Todo",t:st.t.title,color:siteColor(st),go:()=>select(st,true)});}
   jumpHits=jumpHits.slice(0,8);jumpIdx=0;renderJump();}
 function renderJump(){const open=!!jump.value.trim()&&document.activeElement===jump;jumpList.classList.toggle("open",open);jump.setAttribute("aria-expanded",String(open));
   jumpList.innerHTML=jumpHits.length?jumpHits.map((x,i)=>`<div class="opt" role="option" id="jo${i}" data-i="${i}" aria-selected="${i===jumpIdx}"><span class="dot" style="background:${x.color}"></span><span class="t">${esc(x.t)}</span><span class="s">${esc(x.sub?x.sub+" · "+x.kind:x.kind)}</span></div>`).join(""):`<div class="empty">No matches</div>`;
@@ -1663,7 +1739,8 @@ function v3build(){const R=v3region(),S={R,ground:[],decal:[],faces:[]};const CO
   for(const st of statics){if(!st.prims||!st.prims.length)continue;let cx,cy;if(st.fp){cx=st.fp[0]+st.fp[2]/2;cy=st.fp[1]+st.fp[3]/2;}else{const ff=staticFaces(st);if(!ff.length)continue;const m=cen(ff[0].p);cx=m[0];cy=m[1];}
     if(!inR(cx,cy))continue;if(st.b&&V3.b===st.b)continue;for(const f of staticFaces(st))(f.decal?S.decal:S.faces).push(f);}
   for(const L of libs)if(inR(L.x,L.y))for(const p of capture(()=>drawLib(L)))facesOf(p,S.faces,null);
-  for(const st of sites)if(inR(st.x,st.y))for(const p of capture(()=>drawSite(st)))facesOf(p,p.t==="poly"&&p.a[0].every(q=>!q[2])?S.decal:S.faces,null);
+  for(const st of sites)if(!st.offMap&&inR(st.x,st.y))for(const p of capture(()=>drawSite(st)))facesOf(p,p.t==="poly"&&p.a[0].every(q=>!q[2])?S.decal:S.faces,null);
+  for(const c of GRASS)if(inR(c.x,c.y))for(const p of capture(()=>drawGrass(c)))facesOf(p,p.t==="poly"&&p.a[0].every(q=>!q[2])?S.decal:S.faces,null);
   V3.scene=S;}
 
 // ----- the focused building: closed, or opened up like a dollhouse
