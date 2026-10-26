@@ -224,6 +224,7 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
 .row.task-new .s{color:#2f9e44}
 @keyframes taskRowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.row.task-new{animation:none}.activity-scan{animation:none;border-style:dashed}#loader{transition:none}}
+.catchip{display:inline-block;color:#fff;font-size:9.5px;font-weight:700;line-height:14px;padding:0 5px;border-radius:4px;margin-right:5px;vertical-align:1px}
 </style>
 </head>
 <body>
@@ -765,7 +766,11 @@ window.addEventListener("resize",()=>{resize();fit();});
 function drawFig(a,t){const[sx,sy]=iso(a.x,a.y,0);ctx.save();ctx.translate(Math.round(sx),Math.round(sy));
   ctx.fillStyle="rgba(0,0,0,.18)";ctx.beginPath();ctx.ellipse(0,0,7,3.2,0,0,7);ctx.fill();
   if(a===sel||a===hover){ctx.strokeStyle=DIST[a.d].color;ctx.lineWidth=1.6;ctx.beginPath();ctx.ellipse(0,0,10+Math.sin(t*5)*1.5,5+Math.sin(t*5)*.7,0,0,7);ctx.stroke();}
-  ctx.translate(0,-a.hop-a.drop);ctx.scale(a.face<0?-1.55:1.55,1.55);figBody(a,t);ctx.restore();}
+  ctx.translate(0,-a.hop-a.drop);ctx.scale(a.face<0?-1.55:1.55,1.55);figBody(a,t);ctx.restore();
+  if(a.category)catBadge(Math.round(sx)+6,Math.round(sy-a.hop-a.drop)-13,catColor(a.repo,a.category));}
+// A category pin on the citizen's shoulder: a little diamond in the category's color.
+function catBadge(x,y,col){ctx.save();ctx.beginPath();ctx.moveTo(x,y-3.6);ctx.lineTo(x+3.6,y);ctx.lineTo(x,y+3.6);ctx.lineTo(x-3.6,y);ctx.closePath();
+  ctx.fillStyle=col;ctx.strokeStyle="#fff";ctx.lineWidth=1.2;ctx.fill();ctx.stroke();ctx.restore();}
 // A citizen, feet at (0,0), about 17 units tall. Seated: no legs, hips at (0,0).
 // Chibi proportions: a big round head and a small body in the neighborhood's
 // color. While Claude Code is busy in their worktree (working, or waiting on
@@ -808,8 +813,10 @@ function bubble(a,t){const S=STAT[a.st];let show=true,txt=S.icon;
   ctx.beginPath();ctx.moveTo(sx-3,by+13);ctx.lineTo(sx,by+17);ctx.lineTo(sx+3,by+13);ctx.fill();ctx.stroke();ctx.fillRect(sx-3.5,by+11.6,7,2);
   ctx.fillStyle=S.color;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(txt,sx,by+7);ctx.textAlign="left";ctx.textBaseline="alphabetic";}
 function nameTag(a){const[sx,sy]=iso(a.x,a.y,0);const s=a.title.length>34?a.title.slice(0,33)+"…":a.title;ctx.font="500 10px system-ui,sans-serif";
-  const w=ctx.measureText(s).width+12,x=Math.round(sx-w/2),y=Math.round(sy-a.hop-62);ctx.fillStyle="rgba(30,28,34,.9)";rr(x,y,w,16,5);ctx.fill();
-  ctx.fillStyle="#fff";ctx.fillText(s,x+6,y+11.5);}
+  const c=a.category?(a.category.length>16?a.category.slice(0,15)+"…":a.category):"";ctx.font="700 9px system-ui,sans-serif";const cw=c?ctx.measureText(c).width+10:0;ctx.font="500 10px system-ui,sans-serif";
+  const w=ctx.measureText(s).width+12+cw,x=Math.round(sx-w/2),y=Math.round(sy-a.hop-62);ctx.fillStyle="rgba(30,28,34,.9)";rr(x,y,w,16,5);ctx.fill();
+  if(c){ctx.fillStyle=catColor(a.repo,a.category);rr(x+2,y+2,cw-2,12,4);ctx.fill();ctx.fillStyle="#fff";ctx.font="700 9px system-ui,sans-serif";ctx.fillText(c,x+6,y+11);ctx.font="500 10px system-ui,sans-serif";}
+  ctx.fillStyle="#fff";ctx.fillText(s,x+6+cw,y+11.5);}
 function distLabel(k){const D=DIST[k];if(!D.name)return;const n=agents.filter(a=>a.d===k).length;const[sx,sy]=iso(...((THEME.lab&&THEME.lab[k])||D.lab));const s=`${D.name} · ${n}`;
   ctx.font="700 9px Silkscreen";const w=ctx.measureText(s).width+18,x=Math.round(sx-w/2),y=Math.round(sy);
   ctx.fillStyle="rgba(255,255,255,.92)";ctx.strokeStyle=D.color;ctx.lineWidth=1.4;rr(x,y,w,17,8.5);ctx.fill();ctx.stroke();
@@ -885,6 +892,7 @@ function select(a,fly){sel=a;document.querySelectorAll(".face[data-id]").forEach
   <h2>${esc(a.title)}</h2><dl>
   <dt>Neighborhood</dt><dd><span class="dot" style="background:${D.color}"></span> ${esc(D.name)}</dd>
   <dt>Repo</dt><dd>${esc(a.repo)}</dd>
+  ${a.category?`<dt>Category</dt><dd title="${a.categoryBy==="folder"?"Changes files in its folders":"Matched by branch name"}"><span class="dot" style="background:${catColor(a.repo,a.category)}"></span> ${esc(a.category)}<span style="color:var(--muted)"> · ${a.categoryBy==="folder"?"by folder":"by branch name"}</span></dd>`:""}
   ${a.branch?`<dt>Branch</dt><dd title="${esc(a.branch)}">${esc(a.branch)}</dd>`:""}
   ${a.pr?`<dt>Pull request</dt><dd>#${a.pr} · ${esc(String(a.prState).toLowerCase())}</dd>`:""}
   <dt>Last active</dt><dd>${ago(a.last)}</dd>
@@ -936,12 +944,21 @@ function computeLots(){const keep=ctx;ctx=document.createElement("canvas").getCo
 let CATS=["Home","Health","Admin","Learning","Social"],WINS={total:0,byArea:{}},GRASS=[],GHOME={},GWPREV=null;
 const GARDEN_COLORS=["#2f9e44","#e64980","#f08c00","#1c7ed6","#0c8599","#d6336c","#5c940d","#ae3ec9","#e8590c","#3b5bdb","#c2255c","#66a80f"];
 const gardenOf=t=>{const a=t.area?String(t.area).toLowerCase():"";return(a&&CATS.find(c=>c.toLowerCase()===a))||"Personal";};
+// Repo categories: product areas inside a repo (Billing in a monorepo). Citizens
+// carry a.category from the server; todos tag one as @repo/Category.
+let RCATS={},CATMIN=3;
+const CAT_COLORS=["#7048e8","#0b7285","#c2255c","#e67700","#2b8a3e","#1864ab","#a61e4d","#5f3dc4","#d9480f","#087f5b"];
+const catColor=(repo,name)=>{const list=RCATS[repo]||[],i=list.findIndex(c=>c.toLowerCase()===String(name).toLowerCase());
+  if(i>=0)return CAT_COLORS[i%CAT_COLORS.length];let h=0;for(const c of String(name).toLowerCase())h=(h*31+c.charCodeAt(0))>>>0;return CAT_COLORS[h%CAT_COLORS.length];};
+// "tempohq-node/Billing" -> repo "tempohq-node", category "Billing" (the configured spelling).
+const areaRepo=area=>{if(!area)return null;if(slotOf[area])return area;const i=String(area).indexOf("/");return i>0&&slotOf[area.slice(0,i)]?area.slice(0,i):null;};
+const areaCat=area=>{const r=areaRepo(area);if(!r||area===r)return null;const c=area.slice(r.length+1);if(!c)return null;return(RCATS[r]||[]).find(x=>x.toLowerCase()===c.toLowerCase())||c;};
 const gardenColor=g=>{const i=CATS.indexOf(g);return i<0?PERSONAL:GARDEN_COLORS[i%GARDEN_COLORS.length];};
 const gardenKey=g=>g==="Personal"?"personal":"g:"+g;
 // Grass per garden. Repo todos are logged too but keep their own visuals;
 // an @area that is neither a repo nor a category counts toward Personal.
 function gardenWins(){const out={},repos=new Set(Object.keys(slotOf).map(r=>r.toLowerCase()));
-  for(const[k,n]of Object.entries(WINS.byArea||{})){if(k&&repos.has(k))continue;const g=(k&&CATS.find(c=>c.toLowerCase()===k))||"Personal";out[g]=(out[g]||0)+n;}
+  for(const[k,n]of Object.entries(WINS.byArea||{})){if(k&&(repos.has(k)||repos.has(k.split("/")[0])))continue;const g=(k&&CATS.find(c=>c.toLowerCase()===k))||"Personal";out[g]=(out[g]||0)+n;}
   return out;}
 const freeLots=(k,taken)=>(LOTS[k]||[]).filter(l=>!RESERVED.has(l.join(","))).length-(taken[k]||0);
 // Each garden gets its own repo-free district when there is one.
@@ -954,17 +971,19 @@ function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sit
   const fin=TODOS.filter(t=>t.done&&(!t.doneAt||now-Date.parse(t.doneAt)<7*864e5)).sort((p,q)=>String(q.doneAt||"").localeCompare(String(p.doneAt||""))).slice(0,8);
   const vis=TODOS.filter(t=>!t.done).concat(fin).sort((p,q)=>(p.done-q.done)||String(p.due||"9").localeCompare(String(q.due||"9")));
   const placed=[],taken={},busy=new Set(),home={},offMap=[],GW=gardenWins();OVERFLOW=0;
-  const isErrand=t=>!(t.area&&slotOf[t.area]);
+  const isErrand=t=>!areaRepo(t.area);
   // Give gardens a home in a fixed order so sprouts don't hop districts between refreshes.
   for(const g of["Personal",...CATS])if(vis.some(t=>!t.done&&isErrand(t)&&gardenOf(t)===g)||(GW[g]||0)>0)gardenSlot(g,home,taken);
-  for(const t of vis){let d=t.area&&slotOf[t.area]?slotOf[t.area]:null,match=null,best=0;
+  for(const t of vis){const rp=areaRepo(t.area),cat=areaCat(t.area);let d=rp?slotOf[rp]:null,match=null,best=0;
     // No repo (or an area that isn't one): an errand. No citizen comes to
     // build it; it's yours to do.
     const personal=!d,g=personal?gardenOf(t):null;
     if(personal&&t.done){offMap.push(t);continue;}
     if(!personal){
-      for(const a of agents){if(a.d!==d)continue;const sc=similar(a.title,t.title);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
-      if(!match&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;}
+      // A category todo prefers a builder from that category.
+      const inCat=a=>!!cat&&!!a.category&&a.category.toLowerCase()===cat.toLowerCase();
+      for(const a of agents){if(a.d!==d)continue;const sc=similar(a.title,t.title)+(inCat(a)?.2:0);if(sc>=.5&&sc>best&&!busy.has(a)){best=sc;match=a;}}
+      if(!match&&!t.done)match=agents.filter(a=>a.d===d&&!busy.has(a)&&a.st!=="snoozing").sort((p,q)=>inCat(q)-inCat(p)||(q.st==="working")-(p.st==="working")||Date.parse(q.last)-Date.parse(p.last))[0]||null;}
     else d=gardenSlot(g,home,taken);
     const lots=LOTS[d]||[];taken[d]=taken[d]||0;
     const used=new Set([...RESERVED,...placed.filter(st=>st.d===d).map(st=>st.cx+","+st.cy)]);
@@ -972,7 +991,7 @@ function applySites(todos){TODOS=todos||[];const now=Date.now(),prev=new Map(sit
     if(!lot){OVERFLOW++;continue;}
     lotOf[t.id]=lot;taken[d]++;if(match&&!t.done)busy.add(match);
     const old=prev.get(t.id);
-    placed.push({isSite:true,id:t.id,t,title:t.title,d,personal,g,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
+    placed.push({isSite:true,id:t.id,t,title:t.title,d,personal,g,repo:rp,cat,cx:lot[0],cy:lot[1],x:lot[0]+.5,y:lot[1]+.5,hop:0,drop:0,overdue:isOverdue(t),
       agent:t.done?null:match,fresh:t.done&&((old&&!old.t.done)||(t.doneAt&&now-Date.parse(t.doneAt)<864e5))});}
   // Finished errands stay in the panel (so you can reopen them) but aren't drawn.
   for(const t of offMap){const g=gardenOf(t),d=home[g]||gardenSlot(g,home,taken),L=DIST[d].lab;
@@ -1319,6 +1338,7 @@ function selectSite(st,fly){const t=st.t,D=DIST[st.d],col=t.done?"#2f9e44":st.ov
   cardBody.innerHTML=`<span class="pill" style="color:${col}"><span class="dot" style="background:${col}"></span>${t.done?(st.personal?"Done · grass grown":"Finished"):st.overdue?"Overdue":st.personal?"Growing":"Under construction"}</span>
   <h2>${esc(t.title)}</h2><dl>
   <dt>${st.personal?"Garden":"Neighborhood"}</dt><dd><span class="dot" style="background:${siteColor(st)}"></span> ${st.personal?esc(st.g):esc(D.name)}</dd>
+  ${st.cat?`<dt>Category</dt><dd><span class="dot" style="background:${catColor(st.repo,st.cat)}"></span> ${esc(st.cat)}</dd>`:""}
   ${t.due?`<dt>Due</dt><dd>${esc(t.due)}${st.overdue?" · overdue":""}</dd>`:""}
   <dt>From</dt><dd>${esc(t.source||"todos")}</dd>
   ${st.agent?`<dt>Builder</dt><dd>${esc(st.agent.title)}</dd>`:""}</dl>
@@ -1341,14 +1361,14 @@ const sproutIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><pa
 const youIcon=c=>`<svg class="bld" viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="4" r="2.6" fill="${c}"/><path d="M1.5 11.5a4.5 4.5 0 0 1 9 0z" fill="${c}"/></svg>`;
 // A category with the same name as a repo would be ambiguous; the repo wins.
 const chipCats=names=>{const lower=new Set(names.map(n=>n.toLowerCase()));return CATS.filter(c=>!lower.has(c.toLowerCase()));};
-function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),cats=chipCats(names),key=names.join("|")+"|"+names.map(repoColor).join("")+"|"+cats.join(",");if(key===atKey)return;atKey=key;
-  if(atAreaValue&&!names.includes(atAreaValue)&&!cats.includes(atAreaValue))atAreaValue="";
-  atChips.innerHTML=[["","Personal",youIcon(PERSONAL)],...cats.map(c=>[c,c,sproutIcon(gardenColor(c))]),...names.map(n=>[n,n,bldIcon(repoColor(n))])].map(([v,l,ic],i)=>
+function renderAreas(){const names=[...new Set(agents.map(a=>a.repo))].sort(),cats=chipCats(names),rc=n=>(RCATS[n]||[]).map(c=>n+"/"+c),key=names.join("|")+"|"+names.map(repoColor).join("")+"|"+cats.join(",")+"|"+names.map(rc).join(",");if(key===atKey)return;atKey=key;
+  if(atAreaValue&&!names.includes(atAreaValue)&&!cats.includes(atAreaValue)&&!names.some(n=>rc(n).includes(atAreaValue)))atAreaValue="";
+  atChips.innerHTML=[["","Personal",youIcon(PERSONAL)],...cats.map(c=>[c,c,sproutIcon(gardenColor(c))]),...names.flatMap(n=>[[n,n,bldIcon(repoColor(n))],...(RCATS[n]||[]).map(c=>[n+"/"+c,`${n} · ${c}`,bldIcon(catColor(n,c))])])].map(([v,l,ic],i)=>
     `<input type="radio" name="atArea" id="atA${i}" value="${esc(v)}"${v===atAreaValue?" checked":""}><label for="atA${i}">${ic}${esc(l)}</label>`).join("");
   updAdd();}
 function updAdd(){atAdd.disabled=addingTodo||!document.getElementById("atTitle").value.trim();
   const cat=!atAreaValue||CATS.includes(atAreaValue);
-  atHint.innerHTML=cat?`Plants a sprout in <b>${esc(atAreaValue||"Personal")}</b>`:`Breaks ground in <b>${esc(atAreaValue)}</b>`;}
+  atHint.innerHTML=cat?`Plants a sprout in <b>${esc(atAreaValue||"Personal")}</b>`:`Breaks ground in <b>${esc(atAreaValue.replace("/"," · "))}</b>`;}
 atChips.addEventListener("change",e=>{atAreaValue=e.target.value;updAdd();});
 document.getElementById("atTitle").addEventListener("input",updAdd);
 function openAdd(open,refocus=true){addSlot.dataset.open=open;addEntry.setAttribute("aria-expanded",String(open));
@@ -1447,7 +1467,8 @@ AT.onsubmit=async e=>{e.preventDefault();if(addingTodo)return;
   }catch(err){error.textContent=`Couldn't confirm this task. ${err.message||"Connection unavailable."} Your draft is kept. Check the list before retrying.`;}
   finally{addingTodo=false;button.textContent="Add";AT.removeAttribute("aria-busy");updAdd();}
 };
-function applyExtras(d,first){if(d.config&&Array.isArray(d.config.categories))CATS=d.config.categories;WINS=d.smallWins||{total:0,byArea:{}};
+function applyExtras(d,first){if(d.config&&Array.isArray(d.config.categories))CATS=d.config.categories;
+  RCATS=d.config&&d.config.repoCategories&&typeof d.config.repoCategories==="object"?d.config.repoCategories:{};CATMIN=d.config&&d.config.categoryFloorMin>=1?d.config.categoryFloorMin:3;WINS=d.smallWins||{total:0,byArea:{}};
   renderAreas();QUESTS=d.quests||{};
   INFO={ghMissing:!d.demo&&d.ghWanted&&!d.gh,hidden:d.hiddenWorktrees||0,todosFile:d.config&&d.config.todosFile,sample:d.sample};
   if(first&&!saved&&d.config&&CITIES[d.config.city]&&THEME!==CITIES[d.config.city])setCity(d.config.city);
@@ -1508,10 +1529,10 @@ function faceSvg(a){const sk=a.skin||SKIN[2],h=a.hair||"#2b1d14",tor=a.d&&DIST[a
     `<circle cx="8.6" cy="9.6" r="3.4" fill="${h}"/><circle cx="14" cy="7.6" r="3.8" fill="${h}"/><circle cx="19.4" cy="9.6" r="3.4" fill="${h}"/>`][(a.style||0)%5];
   const eyes=a.st==="snoozing"?`<path d="M9.6 16h2.2M16.2 16h2.2" stroke="#222" stroke-width="1" stroke-linecap="round"/>`:`<rect x="10" y="14.4" width="1.6" height="2.2" rx=".8" fill="#222"/><rect x="16.4" y="14.4" width="1.6" height="2.2" rx=".8" fill="#222"/>`;
   return `<svg width="28" height="32" viewBox="0 0 28 32" aria-hidden="true"><rect x="7" y="24" width="14" height="8" rx="3" fill="${tor}"/><circle cx="14" cy="15.5" r="8.6" fill="${sk}"/>${hair}${eyes}<circle cx="9" cy="18.6" r="1.1" fill="rgba(255,110,110,.4)"/><circle cx="19" cy="18.6" r="1.1" fill="rgba(255,110,110,.4)"/></svg>`;}
-function faceHtml(a){const S=STAT[a.st],lab=`${a.title} · ${S.label}`;
+function faceHtml(a){const S=STAT[a.st],lab=`${a.title}${a.category?` · ${a.category}`:""} · ${S.label}`;
   return `<button class="face${a===sel?" sel":""}" data-id="${esc(a.id)}" title="${esc(lab)}" aria-label="${esc(lab)}">${faceSvg(a)}<span class="st" style="background:${S.color}" aria-hidden="true">${STAT_ICON[a.st]}</span></button>`;}
 function todoRow(st){const fresh=(recentTasks.get(st.id)||0)>performance.now(),done=st.t.done;
-  return `<div class="row trow${done?" donerow":""}${sel===st?" sel":""}${fresh?" task-new":""}" data-site="${esc(st.id)}" style="animation-delay:-${Math.max(0,2500-((recentTasks.get(st.id)||0)-performance.now()))}ms"><span class="t">${esc(st.t.title)}</span><span class="s">${fresh?"✓ Added":done?"✓":dueText(st.t)}</span></div>`;}
+  return `<div class="row trow${done?" donerow":""}${sel===st?" sel":""}${fresh?" task-new":""}" data-site="${esc(st.id)}" style="animation-delay:-${Math.max(0,2500-((recentTasks.get(st.id)||0)-performance.now()))}ms"><span class="t">${st.cat?`<span class="catchip" style="background:${catColor(st.repo,st.cat)}">${esc(st.cat)}</span>`:""}${esc(st.t.title)}</span><span class="s">${fresh?"✓ Added":done?"✓":dueText(st.t)}</span></div>`;}
 function hoodCard(key,name,color,icon,people,todoSites,nameAttr,o={}){const L=Object.assign({open:"UNDER CONSTRUCTION",done:"FINISHED THIS WEEK",none:"No todos here yet"},o);
   const open=todoSites.filter(st=>!st.t.done),done=todoSites.filter(st=>st.t.done),need=people.filter(a=>a.st==="waiting").length,folded=HOOD_FOLD.has(key);
   const shown=people.slice(0,14);
@@ -1661,6 +1682,17 @@ const TEAMS=[["design",/^(design|ui|ux|style|brand|css|theme|figma)$/,"Design St
   ["ops",/^(chore|ci|build|deps|infra|ops|devops|release)$/,"Ops & Infra","#5f6b7a"],["platform",/^(perf|refactor|cleanup|arch|core)$/,"Platform","#5c7cfa"],
   ["qa",/^(test|tests|qa|e2e)$/,"QA Lab","#3aa152"],["lab",/^(try|spike|exp|experiment|poc|wip|sandbox|prototype)$/,"R&D Lab","#8b5cf6"]];
 function teamOf(a){const pre=String(a.branch||a.title||"").toLowerCase().split(/[\/_-]/)[0];const t=TEAMS.find(t=>t[1].test(pre));return t?{key:t[0],name:t[2],color:t[3]}:{key:"eng",name:"Product Eng",color:"#2f6fdb"};}
+// Floors for a repo's HQ: a repo category with CATMIN+ citizens gets a floor of
+// its own (biggest first); everyone else is grouped into teams as before.
+function groupFloors(list){const m=new Map();for(const a of list)if(a.category){const k=a.category.toLowerCase();if(!m.has(k))m.set(k,[]);m.get(k).push(a);}
+  const big=[...m.values()].filter(p=>p.length>=CATMIN).sort((p,q)=>q.length-p.length||p[0].category.localeCompare(q[0].category));
+  const onCat=new Set(big.flat());
+  return big.map(p=>({key:"cat:"+p[0].category.toLowerCase(),name:p[0].category,color:catColor(p[0].repo,p[0].category),cat:true,people:p})).concat(groupTeams(list.filter(a=>!onCat.has(a))));}
+// Sections on a team floor: citizens of each repo category sit together (biggest
+// first), everyone without one sits after them. Category floors have none.
+function sectionsOf(F){if(!F||F.kind!=="team"||(F.team&&F.team.cat))return[];const all=(F.people||[]).concat(F.away||[]);if(!all.some(a=>a.category))return[];
+  const m=new Map(),rest=[];for(const a of all){if(!a.category){rest.push(a);continue;}const k=a.category.toLowerCase();if(!m.has(k))m.set(k,{name:a.category,color:catColor(a.repo,a.category),people:[]});m.get(k).people.push(a);}
+  const out=[...m.values()].sort((p,q)=>q.people.length-p.people.length||p.name.localeCompare(q.name));if(rest.length)out.push({name:null,color:null,people:rest});return out;}
 function groupTeams(list){const m=new Map();for(const a of list){const t=teamOf(a);if(!m.has(t.key))m.set(t.key,Object.assign(t,{people:[]}));m.get(t.key).people.push(a);}
   return[...m.values()].sort((p,q)=>q.people.length-p.people.length||p.name.localeCompare(q.name));}
 const ROLE={hq:"HQ",annex:"annex",cafe:"café",lounge:"lounge",izakaya:"izakaya",vacant:"vacant",landmark:"landmark"};
@@ -1679,7 +1711,7 @@ function planTown(){
     // Idle citizens take a coffee break; snoozing ones nap in the lounge; "needs you" ones wait in the lobby.
     let cafe=null,lounge=null;const sm=smalls.slice();
     const offs=offices.length?offices.slice():[];
-    if(single){if(!offs.length&&sm.length){const teams=groupTeams(people).length;const n=Math.max(1,Math.min(sm.length-(sm.length>2?2:sm.length>1?1:0),teams));for(let i=0;i<n;i++)offs.push(sm.shift());}
+    if(single){if(!offs.length&&sm.length){const teams=groupFloors(people).length;const n=Math.max(1,Math.min(sm.length-(sm.length>2?2:sm.length>1?1:0),teams));for(let i=0;i<n;i++)offs.push(sm.shift());}
       if(sm.length){cafe=sm.shift();amen(cafe,cafe.tag==="izakaya"?"izakaya":"cafe",cafe.tag==="izakaya"?`Izakaya ${IZ[cafe.i%IZ.length]}`:`${nice(repo)} Café`);}
       if(sm.length){lounge=sm.shift();amen(lounge,"lounge",`${nice(repo)} Lounge`);}
       const MORE=[["cafe","Bakery"],["lounge","Bookshop"],["cafe","Tea house"],["lounge","Record store"],["cafe","Corner café"],["lounge","Reading room"]];
@@ -1687,7 +1719,7 @@ function planTown(){
       const lobby=[],away=new Set();
       for(const a of people){if(a.st==="waiting"&&offs.length&&offs[0].nF>1){lobby.push(a);away.add(a);}else if(a.st==="idle"&&cafe){cafe.floors[0].people.push(a);away.add(a);}
         else if(a.st==="snoozing"&&(lounge||cafe)){(lounge||cafe).floors[0].people.push(a);away.add(a);}}
-      const teams=groupTeams(people);
+      const teams=groupFloors(people);
       // Floors to fill, HQ first (its 1F is the lobby), then annexes.
       const slots=[];offs.forEach((b,bi)=>{b.role=bi?"annex":"hq";b.repo=repo;b.name=offs.length>1&&b.kind==="small"?`${nice(repo)} · ${teams[bi]?teams[bi].name:"Studio"}`:bi?`${nice(repo)} Annex${offs.length>2?" "+bi:""}`:`${nice(repo)} HQ`;
         b.floors=[];for(let f=0;f<b.nF;f++){if(bi===0&&f===0&&b.nF>1)b.floors.push({kind:"lobby",name:"Lobby",color:D.color,people:lobby});else{const F={kind:"open",name:"Open floor",color:D.color,people:[],away:[]};b.floors.push(F);slots.push(F);}}});
@@ -1703,7 +1735,7 @@ function planTown(){
       const cnt={};people.forEach(a=>cnt[a.repo]=(cnt[a.repo]||0)+1);const repos=D.repos.slice().sort((p,q)=>(cnt[q]||0)-(cnt[p]||0)||p.localeCompare(q));
       const blds=offs.concat(sm);repos.forEach((r,i)=>{const b=blds[Math.min(i,blds.length-1)];if(!b)return;const mine=people.filter(a=>a.repo===r);
         if(b.repo&&b.repo!==r){b.name+=` + ${nice(r)}`;b.floors[b.floors.length-1].people.push(...mine);return;}
-        b.role="hq";b.repo=r;b.name=`${nice(r)} HQ`;const teams=groupTeams(mine);b.floors=[];
+        b.role="hq";b.repo=r;b.name=`${nice(r)} HQ`;const teams=groupFloors(mine);b.floors=[];
         for(let f=0;f<b.nF;f++){const t=teams[b.nF>1?f-1:f];b.floors.push(f===0&&b.nF>1?{kind:"lobby",name:"Lobby",color:D.color,people:[]}:t?{kind:"team",name:t.name,color:t.color,team:t,people:t.people,away:[]}:{kind:"open",name:"Open floor",color:D.color,people:[]});}
         const extra=teams.slice(Math.max(1,b.nF-(b.nF>1?1:0)));if(extra.length){const F=b.floors[b.floors.length-1];for(const t of extra){F.people=F.people.concat(t.people);F.name+=" + "+t.name;}}});
       blds.filter(b=>!b.repo).forEach((b,i)=>amen(b,b.tag==="izakaya"?"izakaya":i%2?"lounge":"cafe",i%2?"Shared lounge":"Shared café",i?[]:people.filter(a=>a.st==="idle")));
@@ -1789,10 +1821,19 @@ function furnish(out,Fl,s,z,FH,back,own,a,b,fi){const B=(x,y,zz,w,d,h,c)=>boxF(o
   if(Fl.kind==="team"||(Fl.kind==="open"&&b.role!=="vacant"&&false)){
     const all=ppl.map(p=>({p})).concat((Fl.away||[]).map(p=>({p,away:1})));
     let cols=Math.max(1,Math.floor(iw/.62)),rows=Math.max(1,Math.floor((id-.1)/.78));while(cols*rows<all.length&&(cols<8||rows<8)){if(iw/cols>id/rows)cols++;else rows++;}
-    const n=Math.max(all.length,Math.min(cols*rows,all.length+6));
-    F(out,[[ix,iy,z+.004],[ix+iw,iy,z+.004],[ix+iw,iy+id,z+.004],[ix,iy+id,z+.004]],shade(Fl.color,1.62),own,null,{a,ns:1});
+    let n=Math.max(all.length,Math.min(cols*rows,all.length+6));
+    const secs=sectionsOf(Fl);let cells=null;
+    if(!secs.length)F(out,[[ix,iy,z+.004],[ix+iw,iy,z+.004],[ix+iw,iy+id,z+.004],[ix,iy+id,z+.004]],shade(Fl.color,1.62),own,null,{a,ns:1});
+    // Sections: each takes whole columns of desks, with its own floor tint and name.
+    if(secs.length){const away=new Set(Fl.away||[]),need=secs.map(q=>Math.ceil(q.people.length/rows));cols=Math.max(cols,need.reduce((x,y)=>x+y,0));
+      cells=[];let c0=0;secs.forEach((q,si)=>{const w=si===secs.length-1?cols-c0:need[si];
+        q.people.forEach((p,j)=>cells[(Math.floor(j/rows)+c0)+cols*(j%rows)]={p,away:away.has(p)?1:0});
+        // Strips side by side (no overlap, so depth sorting can't hide one).
+        const x0=ix+c0*iw/cols,x1=ix+(c0+w)*iw/cols;F(out,[[x0,iy,z+.004],[x1,iy,z+.004],[x1,iy+id,z+.004],[x0,iy+id,z+.004]],q.name?shade(q.color,1.55):shade(Fl.color,1.62),own,null,{a,ns:1});
+        if(q.name){out.push({lab:1,p:[(x0+x1)/2,iy+id-.08,z+.02],txt:q.name,col:q.color,own,a});}
+        c0+=w;});n=cols*rows;}
     const sx=Math.min(1,(iw/cols)/.6),sy=Math.min(1,(id/rows)/.72),k=Math.min(sx,sy);
-    for(let j=0;j<Math.min(n,cols*rows);j++){const c=j%cols,r=Math.floor(j/cols),dx=ix+(c+.5)*iw/cols,dy=iy+(r+.5)*id/rows,it=all[j];
+    for(let j=0;j<Math.min(n,cols*rows);j++){const c=j%cols,r=Math.floor(j/cols),dx=ix+(c+.5)*iw/cols,dy=iy+(r+.5)*id/rows,it=cells?cells[j]:all[j];
       B(dx-.22*k,dy-.1*k,z+.3,.44*k,.22*k,.035,"#c9a27c");for(const[ox,oy]of[[-.2,-.08],[.17,-.08],[-.2,.08],[.17,.08]])B(dx+ox*k,dy+oy*k,z,.03,.03,.3,"#8a6a4a");
       const scr=it&&!it.away?STAT[it.p.st].color:"#495057";B(dx-.1*k,dy+.03*k,z+.335,.2*k,.025,.14,"#2b2f36");F(out,[[dx-.09*k,dy+.028*k,z+.35],[dx+.09*k,dy+.028*k,z+.35],[dx+.09*k,dy+.028*k,z+.46],[dx-.09*k,dy+.028*k,z+.46]],scr,own,null,{a,ns:1});
       B(dx-.08*k,dy-.27*k,z+.16,.16*k,.14*k,.03,"#495057");B(dx-.08*k,dy-.31*k,z+.16,.16*k,.03,.2,"#495057");B(dx-.015,dy-.21*k,z,.03,.03,.16,"#868e96");
@@ -1872,7 +1913,7 @@ function v3draw(dt){const C=V3.cam,T2=V3.to,k=Math.min(1,dt*5);
   for(const it of L.concat(FL)){if(it.bb){const s=P([it.x,it.y,it.z]);it.pp=s;it.z=s?s[2]-.15:-1;}else if(it.lab){const s=P(it.p);it.pp=s;it.z=s?s[2]-.02:-1;}}
   L.sort((p,q)=>q.z-p.z);FL.sort((p,q)=>(p.g??1)-(q.g??1)||q.z-p.z);L.push(...FL);
     for(const it of L){if(it.bb){if(!it.pp||it.z<0)continue;drawBB(it,Fr,hits);continue;}
-    if(it.lab){if(!it.pp||it.z<0)continue;const lab=()=>{const c=v3c,s=it.pp,fs=Fr.Fo/s[2]*.085;if(fs<5)return;c.globalAlpha=1;c.font=`700 ${Math.min(13,fs)}px Silkscreen,monospace`;c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
+    if(it.lab){if(!it.pp||it.z<0)continue;const lab=()=>{const c=v3c,s=it.pp,fs=Fr.Fo/s[2]*.085;if(fs<5)return;c.globalAlpha=1;c.font=`700 ${Math.min(13,fs)}px Silkscreen,monospace`;c.fillStyle=it.col||"#fff";c.textAlign="center";c.textBaseline="middle";
       const t=it.txt.length>16?it.txt.slice(0,15)+"…":it.txt;c.fillText(t,s[0],s[1]);c.textAlign="left";c.textBaseline="alphabetic";};DQ?DQ.push(lab):lab();continue;}
     drawF(it.f,it.pp,it.al);}
   c.globalAlpha=1;
@@ -1923,7 +1964,7 @@ function renderV3Panel(force){const b=V3.b,D=V3.scope==="dist"?DIST[V3.d]:b&&b.d
   else{title=b.name;sub=b.sub||(b.role==="landmark"?"A landmark. Nobody works here, but it's nice to look at.":"");}
   let fl="";if(V3.scope==="bld"&&b&&b.nF){fl=`<div class="px" style="font-size:10px;color:var(--muted);margin-bottom:4px">FLOORS</div>`;
     for(let i=b.nF-1;i>=0;i--){const F2=b.floors[i];if(!F2)continue;const pp=F2.people||[],w=pp.filter(a=>a.st==="working").length,aw=(F2.away||[]).length;
-      fl+=`<div class="row${V3.floor===i?" sel":""}" data-floor="${i}"><span class="dot" style="background:${F2.color||"#868e96"}"></span><span class="t"><b>${i+1}F</b> ${esc(F2.name)}</span><span class="s">${[pp.length?pp.length+" here":"",w?`⚡${w}`:"",aw?`☕${aw} away`:""].filter(Boolean).join(" · ")}</span></div>`;}}
+      fl+=`<div class="row${V3.floor===i?" sel":""}" data-floor="${i}"><span class="dot" style="background:${F2.color||"#868e96"}"></span><span class="t"><b>${i+1}F</b> ${esc(F2.name)}${(()=>{const ss=sectionsOf(F2).filter(q=>q.name);return ss.length?`<span style="color:var(--muted)"> · ${esc(ss.map(q=>q.name).join(", "))}</span>`:"";})()}</span><span class="s">${[pp.length?pp.length+" here":"",w?`⚡${w}`:"",aw?`☕${aw} away`:""].filter(Boolean).join(" · ")}</span></div>`;}}
   else if(V3.scope!=="bld"){const rk=x=>x.role==="hq"?0:x.role==="annex"&&!x.annexEmpty?1:x.role==="annex"?3:2;const list=BLDS.filter(x=>x.role!=="landmark"&&x.role!=="vacant"&&(V3.scope==="town"||x.d===V3.d)).sort((p,q)=>rk(p)-rk(q)||q.vol-p.vol).slice(0,V3.scope==="town"?12:20);
     if(list.length){fl=`<div class="px" style="font-size:10px;color:var(--muted);margin-bottom:4px">BUILDINGS</div>`+list.map(x=>`<div class="row" data-bld="${x.i}"><span class="dot" style="background:${(DIST[x.d]||{}).color||"#868e96"}"></span><span class="t">${esc(x.name)}</span><span class="s">${x.nF>1?x.nF+" floors":ROLE[x.role]||x.role}</span></div>`).join("");}}
   const key=[V3.scope,V3.d,b&&b.i,V3.floor,V3.inside,title,sub,fl].join("|");if(!force&&key===V3.panelKey)return;V3.panelKey=key;

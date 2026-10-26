@@ -6,6 +6,7 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const H = require("../lib/home");
+const C = require("../lib/categories");
 const { Town } = require("../lib/town");
 const { createServer, listen } = require("../lib/server");
 const U = require("../lib/update");
@@ -21,9 +22,14 @@ Usage
   agent-town config                  print your config
   agent-town config add <dir ...>    watch more repos (or folders of repos)
   agent-town config remove <dir>     stop watching a repo
-  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions | checkUpdates | categories (comma-separated)
+  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions | checkUpdates | categories (comma-separated) | categoryFloorMin
+  agent-town category                list areas inside your repos (e.g. Billing in a monorepo)
+  agent-town category add <repo> <Name> [--path <folder>]... [--keyword <word>]...
+                                     add or update one; a branch joins it when it changes files
+                                     in a folder, else when its name has a keyword (default: the name)
+  agent-town category remove <repo> <Name>
   agent-town todos [--json]          show where todos are read from (or list them)
-  agent-town todos add <title> [@repo|@category] [due:YYYY-MM-DD]
+  agent-town todos add <title> [@repo|@repo/Category|@category] [due:YYYY-MM-DD]
                                      add a todo to your list
   agent-town todos import <file|->   replace todos from one source with a JSON array
   agent-town hooks on|off|status     let Claude Code hooks report live status (plugin only)
@@ -193,6 +199,7 @@ function config(argv) {
     else if (key === "maxWorktrees") { const n = Number(val); if (!(n >= 1 && n <= 1000)) die("maxWorktrees must be 1-1000"); H.saveConfig({ maxWorktrees: n }); }
     else if (["gh", "claude", "recentSessions"].includes(key)) H.saveConfig({ sources: { [key]: bool(val) } });
     else if (key === "checkUpdates") H.saveConfig({ checkUpdates: bool(val) });
+    else if (key === "categoryFloorMin") { const n = Number(val); if (!(Number.isInteger(n) && n >= 1 && n <= 50)) die("categoryFloorMin must be a whole number 1-50"); H.saveConfig({ categoryFloorMin: n }); }
     else if (key === "categories") {
       const want = val.split(",").map((x) => x.trim()).filter(Boolean), kept = H.cleanCategories(want);
       const bad = want.filter((x) => !kept.some((k) => k.toLowerCase() === x.toLowerCase()));
@@ -202,6 +209,46 @@ function config(argv) {
     else die(`Unknown config key ${key}`);
   } else die(`Unknown config command ${sub}`);
   console.log(`Saved ${H.file("config.json")}`);
+}
+
+function category(argv) {
+  const [sub, repo, name, ...rest] = argv;
+  const cfg = H.loadConfig(), all = cfg.repoCategories;
+  if (!sub || sub === "list") {
+    const repos = Object.keys(all);
+    if (!repos.length) { console.log("No repo categories yet. Add one with:\n  agent-town category add <repo> <Name> --path <folder> [--keyword <word>]"); return; }
+    for (const r of repos) {
+      console.log(r);
+      for (const c of all[r]) console.log(`  ${c.name}${c.paths.length ? `  folders: ${c.paths.join(", ")}` : ""}${c.keywords.length ? `  keywords: ${c.keywords.join(", ")}` : ""}`);
+    }
+    console.log(`\nA category with ${cfg.categoryFloorMin}+ citizens gets its own floor (agent-town config set categoryFloorMin <n>).`);
+    return;
+  }
+  if (!repo || !name) die(`Usage: agent-town category ${sub === "remove" ? "remove <repo> <Name>" : "add <repo> <Name> [--path <folder>]... [--keyword <word>]..."}`);
+  repo.includes("/") && die("Give the repo's folder name (e.g. tempohq-node), not a path");
+  const list = (all[repo] || []).slice(), at = list.findIndex((c) => c.name.toLowerCase() === name.toLowerCase());
+  if (sub === "remove") {
+    if (at < 0) die(`${repo} has no category called ${name}`);
+    list.splice(at, 1);
+  } else if (sub === "add") {
+    if (!C.NAME_RE.test(name)) die("Category names are one word: letters, digits, . - _ (no spaces or /)");
+    const paths = [], keywords = [];
+    for (let i = 0; i < rest.length; i++) {
+      const flag = rest[i], v = rest[i + 1];
+      if ((flag === "--path" || flag === "--keyword") && v === undefined) die(`${flag} needs a value`);
+      if (flag === "--path") { const p = C.cleanPath(v); if (!p) die(`Not a folder inside the repo: ${v}`); paths.push(p); i++; }
+      else if (flag === "--keyword") { keywords.push(v); i++; }
+      else die(`Unknown option ${flag}`);
+    }
+    const c = C.cleanCategory({ name, paths, keywords: keywords.length ? keywords : [name] });
+    if (keywords.length && c.keywords.length !== new Set(keywords.map((k) => k.toLowerCase())).size) die("Keywords are one word each: letters, digits, . - _");
+    if (at >= 0) list[at] = c; else list.push(c);
+    if (list.length > 20) die("At most 20 categories per repo");
+  } else die(`Unknown category command ${sub}`);
+  const next = { ...all };
+  if (list.length) next[repo] = list; else delete next[repo];
+  H.saveConfig({ repoCategories: next });
+  console.log(`Saved ${H.file("config.json")}. ${repo} is matched by its folder name; a running town picks this up right away.`);
 }
 
 async function todos(argv) {
@@ -381,7 +428,7 @@ async function main() {
   const argv = process.argv.slice(2);
   if (argv.includes("-h") || argv.includes("--help")) { console.log(HELP); return; }
   if (argv.includes("-v") || argv.includes("--version")) { console.log(pkg.version); return; }
-  const cmds = { stop, scan, config, todos, hooks, autostart, app, update };
+  const cmds = { stop, scan, config, category, todos, hooks, autostart, app, update };
   if (cmds[argv[0]]) return cmds[argv[0]](argv.slice(1));
   return serve(argv);
 }

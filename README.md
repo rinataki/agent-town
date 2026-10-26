@@ -26,6 +26,7 @@ Click a building to fly into it in 3D. Drag to orbit, Shift-drag to pan, scroll 
 
 - **Floors are teams**, picked from branch names: `feat/` Product Eng, `fix/` Bug Squad, `design/` Design Studio, `marketing/` Marketing, `docs/` Docs & Writing, `chore/`/`ci/` Ops & Infra, `perf/`/`refactor/` Platform, `test/` QA Lab, `try/`/`spike/` R&D Lab. Citizens sit at their desks with their status bubble.
 - The biggest office in a repo's neighborhood is its **HQ**: lobby on 1F, one team per floor above, overflow in annexes.
+- A **repo category** with 3 or more citizens gets a floor of its own, ahead of the teams (see below).
 - Small buildings are **cafés** (idle citizens take a break there) and **lounges** (snoozing ones nap). Citizens who need you wait at the **HQ reception**.
 
 Click a floor (or press ↑/↓) to zoom in, a citizen for their card, empty ground in a neighborhood to see its teams and buildings, or **3D** in the toolbar for the whole town. Esc steps back out.
@@ -79,6 +80,24 @@ How it updates depends on how you installed it:
 
 If you pull a clone yourself, the page notices the new code and offers a **Restart**. On a branch other than the default one, updates stay quiet. Turn checks off with `agent-town config set checkUpdates off`.
 
+### Categories inside a repo
+
+In a monorepo, one repo holds many projects. Give a repo its own categories (the product areas inside it) and the town shows which one each branch is working on:
+
+```bash
+agent-town category add tempohq-node Billing --path packages/billing --path apps/billing-ui
+agent-town category add tempohq-node Auth --path packages/auth --keyword login --keyword sso
+agent-town category                 # list them
+agent-town category remove tempohq-node Auth
+```
+
+- **How a branch is matched:** by the files it changes compared with the repo's main branch (`origin/HEAD`, else `main`/`master`), including uncommitted edits. The category with the most changed files wins. A branch that changes none of the listed folders yet (a brand-new one, say) is matched by a keyword at the start of a word in its name: `feat/billing-retry` → Billing. Keywords default to the category name. A branch that matches nothing gets no category.
+- **On citizens:** a small diamond in the category's color on the citizen's shoulder, the category next to their name tag, and a line in their card (with "by folder" or "by branch name").
+- **In the building:** a category with 3 or more citizens gets its own floor in the repo's HQ, so a `fix/` branch in Billing sits on the Billing floor. Smaller categories get a **section** on their team floor: their desks sit together on a strip of floor in the category's color, with its name, and the floor list shows them (`3F Product Eng · Auth, Reports`). Category floors have no sections. Change the threshold with `agent-town config set categoryFloorMin 4`.
+- **Todos:** tag a todo `@tempohq-node/Billing` (any case). It's a construction site in that repo's neighborhood with a Billing chip, and a Billing citizen comes to build it when there is one. **Add a todo** has a chip for each repo category.
+
+The repo is matched by its folder name. Repos without categories work as before and don't run the extra `git diff`. Folder lists and keywords stay in `config.json`; the page only gets the names.
+
 ### Parked tabs
 
 Copy a link, click anywhere on the town, and press **⌘V** (Ctrl+V). Add an optional note ("why I saved this") and pick a neighborhood. The tab goes on that neighborhood's library shelf, or on the General library's.
@@ -131,6 +150,8 @@ agent-town config set city tokyo
 agent-town config set checkUpdates off   no daily update check
 agent-town todos add <title> [@repo|@category] [due:YYYY-MM-DD]
 agent-town config set categories Home,Health,Pets   your errand gardens
+agent-town category add <repo> <Name> [--path <folder>]... [--keyword <word>]...   areas inside a repo
+agent-town category remove <repo> <Name>
 agent-town todos import <file>   replace todos from one source with a JSON array
 agent-town hooks on|off          live status from Claude Code (needs the plugin)
 agent-town autostart on|off      start quietly at login (macOS, Linux, Windows)
@@ -167,7 +188,7 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 
 | File          | What                                                   |
 | ------------- | ------------------------------------------------------ |
-| `config.json` | Repos to watch, city, enabled sources, allowed hosts, update checks, errand categories |
+| `config.json` | Repos to watch, city, enabled sources, allowed hosts, update checks, errand categories, repo categories (`repoCategories`, `categoryFloorMin`) |
 | `links.json`  | Parked tabs: `[{id, url, title, note, neighborhood, savedAt, archived}]` |
 | `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
 | `TODO.md`     | Todos you typed, as a checklist                        |
@@ -178,6 +199,7 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 ## Where the data comes from
 
 - **Worktrees:** `git worktree list --porcelain`. Branch names become citizen names.
+- **Repo categories (only for repos you gave categories):** `git merge-base` and `git diff --name-only` per worktree, compared with the repo's main branch. The committed part is cached until the branch or main moves.
 - **Last activity:** the newest of the last commit time and the latest Claude Code activity.
 - **Pull requests (optional):** if the [GitHub CLI](https://cli.github.com) is signed in, `gh pr list` finds each branch's PR. Without it you just don't get PR bubbles, and the panel says how to turn them on.
 - **Claude Code activity (optional):** modification times of the session files in `~/.claude/projects/`, plus live hook events if you turned them on. Set `CLAUDE_CONFIG_DIR` if your Claude config lives somewhere else.
