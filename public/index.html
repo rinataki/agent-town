@@ -1688,6 +1688,11 @@ function groupFloors(list){const m=new Map();for(const a of list)if(a.category){
   const big=[...m.values()].filter(p=>p.length>=CATMIN).sort((p,q)=>q.length-p.length||p[0].category.localeCompare(q[0].category));
   const onCat=new Set(big.flat());
   return big.map(p=>({key:"cat:"+p[0].category.toLowerCase(),name:p[0].category,color:catColor(p[0].repo,p[0].category),cat:true,people:p})).concat(groupTeams(list.filter(a=>!onCat.has(a))));}
+// Sections on a team floor: citizens of each repo category sit together (biggest
+// first), everyone without one sits after them. Category floors have none.
+function sectionsOf(F){if(!F||F.kind!=="team"||(F.team&&F.team.cat))return[];const all=(F.people||[]).concat(F.away||[]);if(!all.some(a=>a.category))return[];
+  const m=new Map(),rest=[];for(const a of all){if(!a.category){rest.push(a);continue;}const k=a.category.toLowerCase();if(!m.has(k))m.set(k,{name:a.category,color:catColor(a.repo,a.category),people:[]});m.get(k).people.push(a);}
+  const out=[...m.values()].sort((p,q)=>q.people.length-p.people.length||p.name.localeCompare(q.name));if(rest.length)out.push({name:null,color:null,people:rest});return out;}
 function groupTeams(list){const m=new Map();for(const a of list){const t=teamOf(a);if(!m.has(t.key))m.set(t.key,Object.assign(t,{people:[]}));m.get(t.key).people.push(a);}
   return[...m.values()].sort((p,q)=>q.people.length-p.people.length||p.name.localeCompare(q.name));}
 const ROLE={hq:"HQ",annex:"annex",cafe:"café",lounge:"lounge",izakaya:"izakaya",vacant:"vacant",landmark:"landmark"};
@@ -1816,10 +1821,19 @@ function furnish(out,Fl,s,z,FH,back,own,a,b,fi){const B=(x,y,zz,w,d,h,c)=>boxF(o
   if(Fl.kind==="team"||(Fl.kind==="open"&&b.role!=="vacant"&&false)){
     const all=ppl.map(p=>({p})).concat((Fl.away||[]).map(p=>({p,away:1})));
     let cols=Math.max(1,Math.floor(iw/.62)),rows=Math.max(1,Math.floor((id-.1)/.78));while(cols*rows<all.length&&(cols<8||rows<8)){if(iw/cols>id/rows)cols++;else rows++;}
-    const n=Math.max(all.length,Math.min(cols*rows,all.length+6));
-    F(out,[[ix,iy,z+.004],[ix+iw,iy,z+.004],[ix+iw,iy+id,z+.004],[ix,iy+id,z+.004]],shade(Fl.color,1.62),own,null,{a,ns:1});
+    let n=Math.max(all.length,Math.min(cols*rows,all.length+6));
+    const secs=sectionsOf(Fl);let cells=null;
+    if(!secs.length)F(out,[[ix,iy,z+.004],[ix+iw,iy,z+.004],[ix+iw,iy+id,z+.004],[ix,iy+id,z+.004]],shade(Fl.color,1.62),own,null,{a,ns:1});
+    // Sections: each takes whole columns of desks, with its own floor tint and name.
+    if(secs.length){const away=new Set(Fl.away||[]),need=secs.map(q=>Math.ceil(q.people.length/rows));cols=Math.max(cols,need.reduce((x,y)=>x+y,0));
+      cells=[];let c0=0;secs.forEach((q,si)=>{const w=si===secs.length-1?cols-c0:need[si];
+        q.people.forEach((p,j)=>cells[(Math.floor(j/rows)+c0)+cols*(j%rows)]={p,away:away.has(p)?1:0});
+        // Strips side by side (no overlap, so depth sorting can't hide one).
+        const x0=ix+c0*iw/cols,x1=ix+(c0+w)*iw/cols;F(out,[[x0,iy,z+.004],[x1,iy,z+.004],[x1,iy+id,z+.004],[x0,iy+id,z+.004]],q.name?shade(q.color,1.55):shade(Fl.color,1.62),own,null,{a,ns:1});
+        if(q.name){out.push({lab:1,p:[(x0+x1)/2,iy+id-.08,z+.02],txt:q.name,col:q.color,own,a});}
+        c0+=w;});n=cols*rows;}
     const sx=Math.min(1,(iw/cols)/.6),sy=Math.min(1,(id/rows)/.72),k=Math.min(sx,sy);
-    for(let j=0;j<Math.min(n,cols*rows);j++){const c=j%cols,r=Math.floor(j/cols),dx=ix+(c+.5)*iw/cols,dy=iy+(r+.5)*id/rows,it=all[j];
+    for(let j=0;j<Math.min(n,cols*rows);j++){const c=j%cols,r=Math.floor(j/cols),dx=ix+(c+.5)*iw/cols,dy=iy+(r+.5)*id/rows,it=cells?cells[j]:all[j];
       B(dx-.22*k,dy-.1*k,z+.3,.44*k,.22*k,.035,"#c9a27c");for(const[ox,oy]of[[-.2,-.08],[.17,-.08],[-.2,.08],[.17,.08]])B(dx+ox*k,dy+oy*k,z,.03,.03,.3,"#8a6a4a");
       const scr=it&&!it.away?STAT[it.p.st].color:"#495057";B(dx-.1*k,dy+.03*k,z+.335,.2*k,.025,.14,"#2b2f36");F(out,[[dx-.09*k,dy+.028*k,z+.35],[dx+.09*k,dy+.028*k,z+.35],[dx+.09*k,dy+.028*k,z+.46],[dx-.09*k,dy+.028*k,z+.46]],scr,own,null,{a,ns:1});
       B(dx-.08*k,dy-.27*k,z+.16,.16*k,.14*k,.03,"#495057");B(dx-.08*k,dy-.31*k,z+.16,.16*k,.03,.2,"#495057");B(dx-.015,dy-.21*k,z,.03,.03,.16,"#868e96");
@@ -1899,7 +1913,7 @@ function v3draw(dt){const C=V3.cam,T2=V3.to,k=Math.min(1,dt*5);
   for(const it of L.concat(FL)){if(it.bb){const s=P([it.x,it.y,it.z]);it.pp=s;it.z=s?s[2]-.15:-1;}else if(it.lab){const s=P(it.p);it.pp=s;it.z=s?s[2]-.02:-1;}}
   L.sort((p,q)=>q.z-p.z);FL.sort((p,q)=>(p.g??1)-(q.g??1)||q.z-p.z);L.push(...FL);
     for(const it of L){if(it.bb){if(!it.pp||it.z<0)continue;drawBB(it,Fr,hits);continue;}
-    if(it.lab){if(!it.pp||it.z<0)continue;const lab=()=>{const c=v3c,s=it.pp,fs=Fr.Fo/s[2]*.085;if(fs<5)return;c.globalAlpha=1;c.font=`700 ${Math.min(13,fs)}px Silkscreen,monospace`;c.fillStyle="#fff";c.textAlign="center";c.textBaseline="middle";
+    if(it.lab){if(!it.pp||it.z<0)continue;const lab=()=>{const c=v3c,s=it.pp,fs=Fr.Fo/s[2]*.085;if(fs<5)return;c.globalAlpha=1;c.font=`700 ${Math.min(13,fs)}px Silkscreen,monospace`;c.fillStyle=it.col||"#fff";c.textAlign="center";c.textBaseline="middle";
       const t=it.txt.length>16?it.txt.slice(0,15)+"…":it.txt;c.fillText(t,s[0],s[1]);c.textAlign="left";c.textBaseline="alphabetic";};DQ?DQ.push(lab):lab();continue;}
     drawF(it.f,it.pp,it.al);}
   c.globalAlpha=1;
@@ -1950,7 +1964,7 @@ function renderV3Panel(force){const b=V3.b,D=V3.scope==="dist"?DIST[V3.d]:b&&b.d
   else{title=b.name;sub=b.sub||(b.role==="landmark"?"A landmark. Nobody works here, but it's nice to look at.":"");}
   let fl="";if(V3.scope==="bld"&&b&&b.nF){fl=`<div class="px" style="font-size:10px;color:var(--muted);margin-bottom:4px">FLOORS</div>`;
     for(let i=b.nF-1;i>=0;i--){const F2=b.floors[i];if(!F2)continue;const pp=F2.people||[],w=pp.filter(a=>a.st==="working").length,aw=(F2.away||[]).length;
-      fl+=`<div class="row${V3.floor===i?" sel":""}" data-floor="${i}"><span class="dot" style="background:${F2.color||"#868e96"}"></span><span class="t"><b>${i+1}F</b> ${esc(F2.name)}</span><span class="s">${[pp.length?pp.length+" here":"",w?`⚡${w}`:"",aw?`☕${aw} away`:""].filter(Boolean).join(" · ")}</span></div>`;}}
+      fl+=`<div class="row${V3.floor===i?" sel":""}" data-floor="${i}"><span class="dot" style="background:${F2.color||"#868e96"}"></span><span class="t"><b>${i+1}F</b> ${esc(F2.name)}${(()=>{const ss=sectionsOf(F2).filter(q=>q.name);return ss.length?`<span style="color:var(--muted)"> · ${esc(ss.map(q=>q.name).join(", "))}</span>`:"";})()}</span><span class="s">${[pp.length?pp.length+" here":"",w?`⚡${w}`:"",aw?`☕${aw} away`:""].filter(Boolean).join(" · ")}</span></div>`;}}
   else if(V3.scope!=="bld"){const rk=x=>x.role==="hq"?0:x.role==="annex"&&!x.annexEmpty?1:x.role==="annex"?3:2;const list=BLDS.filter(x=>x.role!=="landmark"&&x.role!=="vacant"&&(V3.scope==="town"||x.d===V3.d)).sort((p,q)=>rk(p)-rk(q)||q.vol-p.vol).slice(0,V3.scope==="town"?12:20);
     if(list.length){fl=`<div class="px" style="font-size:10px;color:var(--muted);margin-bottom:4px">BUILDINGS</div>`+list.map(x=>`<div class="row" data-bld="${x.i}"><span class="dot" style="background:${(DIST[x.d]||{}).color||"#868e96"}"></span><span class="t">${esc(x.name)}</span><span class="s">${x.nF>1?x.nF+" floors":ROLE[x.role]||x.role}</span></div>`).join("");}}
   const key=[V3.scope,V3.d,b&&b.i,V3.floor,V3.inside,title,sub,fl].join("|");if(!force&&key===V3.panelKey)return;V3.panelKey=key;

@@ -19,6 +19,7 @@ AGENTS = [ag(R, "feat/billing-retry", "Billing", "branch"), ag(R, "feat/proratio
           ag(R, "feat/usage-meter", "Billing", "folder", "idle"),
           ag(R, "feat/sso-login", "Auth", "branch"),  # only 1 in Auth: stays with its team, badge only
           ag(R, "fix/flaky-ci"), ag(R, "feat/onboarding"),
+          ag(R, "feat/reports-export", "Reports", "branch"),  # a second small category: another section on Product Eng
           ag("kite-mobile", "feat/wind-forecast")]
 TODOS = [dict(id="b1", title="Retry failed invoices", area=f"{R}/Billing", done=False),
          dict(id="b2", title="Lowercase tag works", area=f"{R}/billing", done=False),
@@ -27,7 +28,7 @@ TODOS = [dict(id="b1", title="Retry failed invoices", area=f"{R}/Billing", done=
          dict(id="h1", title="Water the plants", area="Home", done=False),
          dict(id="n1", title="Not a repo prefix", area="nowhere/Billing", done=False)]
 DATA = dict(demo=False, agents=AGENTS, links=[], quests={k: True for k in ["grow", "tabs", "ground", "wake", "phone", "morning"]},
-            config=dict(city="sf", categories=["Home", "Health"], repoCategories={R: ["Billing", "Auth"]}, categoryFloorMin=3), todos=TODOS,
+            config=dict(city="sf", categories=["Home", "Health"], repoCategories={R: ["Billing", "Auth", "Reports"]}, categoryFloorMin=3), todos=TODOS,
             smallWins=dict(total=5, byArea={f"{R}/billing": 3, "home": 2}))
 
 def run():
@@ -65,6 +66,19 @@ def run():
         # 3) Teams still own the other floors: fix/flaky-ci is in Bug Squad, not with Billing.
         assert any("Bug Squad" in F["name"] and "fix/flaky-ci" in F["people"] for F in fl), fl
         assert not any("Bug Squad" in F["name"] and "fix/invoice-rounding" in F["people"] for F in fl)
+
+        # 3b) Sections: small categories sit together on their team floor; category floors have none.
+        secs = p.evaluate(f'''BLDS.filter(b=>b.repo==="{R}").flatMap(b=>b.floors.filter(F=>F.kind==="team").map(F=>({{name:F.name,secs:sectionsOf(F).map(q=>[q.name,q.people.map(a=>a.branch).sort()])}})))''')
+        pe = [x for x in secs if x["name"].startswith("Product Eng")][0]["secs"]
+        assert pe == [["Auth", ["feat/sso-login"]], ["Reports", ["feat/reports-export"]], [None, ["feat/onboarding"]]], pe
+        assert [x for x in secs if x["name"] == "Billing"][0]["secs"] == [], "no sections on a category floor"
+        assert [x for x in secs if x["name"].startswith("Bug Squad")][0]["secs"] == [], "no sections when nobody has a category"
+        p.evaluate(f'open3D("bld",BLDS.find(b=>b.repo==="{R}"&&b.role==="hq"))'); p.wait_for_timeout(1800)
+        assert 'Auth, Reports' in p.locator('#v3floors').inner_text(), p.locator('#v3floors').inner_text()
+        fi = p.evaluate(f'(()=>{{const b=V3.b;return b.floors.findIndex(F=>F.name.startsWith("Product Eng"))}})()')
+        p.locator(f'#v3floors .row[data-floor="{fi}"]').click(); p.wait_for_timeout(1800)
+        if SHOTS: p.screenshot(path=f"{SHOTS}/cat_sections.png")
+        p.keyboard.press('Escape'); p.wait_for_timeout(300); p.keyboard.press('Escape'); p.wait_for_timeout(300); p.keyboard.press('Escape'); p.wait_for_timeout(600)
 
         # 4) Raising the threshold removes the floor; teams take the people back.
         p.evaluate('CATMIN=5;planTown()')
