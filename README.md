@@ -1,6 +1,6 @@
 # Agent Town
 
-A tiny pixel-art city where every git worktree is a little citizen walking the sidewalks, and every Claude Code session working in one is the robot sidekick floating at their shoulder. Your todos are construction sites that turn into buildings when you finish them.
+A tiny pixel-art city where every git worktree is a little citizen walking the sidewalks, and every Claude Code session working in one is the robot sidekick floating at their shoulder. Repo todos are construction sites that turn into buildings when you finish them; everyday errands are sprouts in your gardens that leave grass behind.
 
 <!-- TODO: replace with a GIF or screenshot. `npx agent-town --demo` gives you fake data that's safe to capture. -->
 ![Agent Town screenshot](docs/screenshot.png)
@@ -90,13 +90,21 @@ Copy a link, click anywhere on the town, and press **⌘V** (Ctrl+V). Add an opt
 
 ### Todos
 
-Each open todo is a construction site. Todos don't need a repo: anything without one (errands, calls, a dentist appointment) is a **personal** todo, shown in purple in its own corner of town, and it's yours to build. A todo tagged with a repo goes into that repo's neighborhood. Overdue ones get a flashing cone. Mark one done and the site becomes a finished building. When a repo todo matches a worktree (similar branch name, or otherwise someone active in that repo), that citizen walks over and helps build.
+Todos come in two sizes, and the town draws them differently.
+
+**Errands** are todos without a repo: calls, chores, a dentist appointment. Each one is a **sprout** in a garden. Gardens are your categories (Home, Health, Admin, Learning, Social by default), plus **Personal** for anything untagged. Tag an errand with a category the same way you'd tag a repo: `@Home`. A tag that's neither a repo nor a category goes to Personal; nothing is guessed. When you finish an errand, the sprout leaves the map and leaves **grass** behind in that garden. Grass never goes away. It fills a garden four tufts at a time, then flowers open in the garden's color, so a busy garden turns into a meadow. Reopen an errand and its grass goes back.
+
+**Repo todos** (tagged `@my-app`) are construction sites in that repo's neighborhood. Mark one done and the site becomes a finished building for a week. When a repo todo matches a worktree (similar branch name, or otherwise someone active in that repo), that citizen walks over and helps build.
+
+Overdue todos of either kind get a flashing cone. Change your categories with `agent-town config set categories Home,Health,Pets`. Names are one word each, up to 12; if a category and a repo share a name, the repo wins.
+
+Every finished todo is kept in `~/.agent-town/completions.json`, even after it leaves your list. A box you tick in an editor, the CLI, or an import counts too, and counting runs again on every refresh without double-counting. The first time you run this version, todos that were already done are added as well, marked `backfilled`. The grass comes from this file, not from your todo list.
 
 Add todos however you like:
 
 - Type into **Add a todo** in the side panel.
 - `agent-town todos add Fix login @my-app due:2026-11-01`
-- Edit `~/.agent-town/TODO.md` in any editor. It's a plain checklist (`- [ ] item due:YYYY-MM-DD`, add `@repo` only if it belongs to one).
+- Edit `~/.agent-town/TODO.md` in any editor. It's a plain checklist (`- [ ] item due:YYYY-MM-DD`, add `@Home`-style categories or `@repo` if it belongs to one).
 - Import from Notion, Linear, Things and more with the Claude Code plugin (below).
 
 ### Quests
@@ -107,7 +115,7 @@ The quest board in the corner replaces a setup wizard. Each quest unlocks someth
 | ---------------- | -------------------------------------------------- | ---------------- |
 | Grow your town   | Add your repos                                     | Hot-air balloon  |
 | Clear your tabs  | Park 5 tabs in your town                           | A bookmobile     |
-| Break ground     | Add or connect todos                               | A crane          |
+| Break ground     | Add or connect todos                               | A crane over a repo todo |
 | Wake the town    | Turn on live status hooks                          | Glowing lamps    |
 | Take it with you | Open the town on your phone over Tailscale         | A blimp          |
 | Morning routine  | Start at login, optional daily todo refresh        | Sunrise          |
@@ -121,7 +129,8 @@ agent-town scan                  repos being watched, and others found in ~/code
 agent-town config add <dir ...>  watch more repos
 agent-town config set city tokyo
 agent-town config set checkUpdates off   no daily update check
-agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
+agent-town todos add <title> [@repo|@category] [due:YYYY-MM-DD]
+agent-town config set categories Home,Health,Pets   your errand gardens
 agent-town todos import <file>   replace todos from one source with a JSON array
 agent-town hooks on|off          live status from Claude Code (needs the plugin)
 agent-town autostart on|off      start quietly at login (macOS, Linux, Windows)
@@ -158,10 +167,11 @@ Everything personal lives in `~/.agent-town/` (or `$AGENT_TOWN_HOME`), never in 
 
 | File          | What                                                   |
 | ------------- | ------------------------------------------------------ |
-| `config.json` | Repos to watch, city, enabled sources, allowed hosts, update checks |
+| `config.json` | Repos to watch, city, enabled sources, allowed hosts, update checks, errand categories |
 | `links.json`  | Parked tabs: `[{id, url, title, note, neighborhood, savedAt, archived}]` |
 | `todos.json`  | Imported todos: `[{id, title, area, due, done, source, link}]` |
 | `TODO.md`     | Todos you typed, as a checklist                        |
+| `completions.json` | Every todo you finished (`{entries: [{todoId, title, area, source, at, undoneAt?}]}`); grass grows from it |
 | `state.json`  | Quest progress                                         |
 | `snapshot.json` | Last worktree state, for instant startup             |
 

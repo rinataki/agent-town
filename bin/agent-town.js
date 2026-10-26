@@ -21,9 +21,9 @@ Usage
   agent-town config                  print your config
   agent-town config add <dir ...>    watch more repos (or folders of repos)
   agent-town config remove <dir>     stop watching a repo
-  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions | checkUpdates
+  agent-town config set <key> <val>  city | todosFile | todoSource | maxWorktrees | gh | claude | recentSessions | checkUpdates | categories (comma-separated)
   agent-town todos [--json]          show where todos are read from (or list them)
-  agent-town todos add <title> [@repo] [due:YYYY-MM-DD]
+  agent-town todos add <title> [@repo|@category] [due:YYYY-MM-DD]
                                      add a todo to your list
   agent-town todos import <file|->   replace todos from one source with a JSON array
   agent-town hooks on|off|status     let Claude Code hooks report live status (plugin only)
@@ -193,6 +193,12 @@ function config(argv) {
     else if (key === "maxWorktrees") { const n = Number(val); if (!(n >= 1 && n <= 1000)) die("maxWorktrees must be 1-1000"); H.saveConfig({ maxWorktrees: n }); }
     else if (["gh", "claude", "recentSessions"].includes(key)) H.saveConfig({ sources: { [key]: bool(val) } });
     else if (key === "checkUpdates") H.saveConfig({ checkUpdates: bool(val) });
+    else if (key === "categories") {
+      const want = val.split(",").map((x) => x.trim()).filter(Boolean), kept = H.cleanCategories(want);
+      const bad = want.filter((x) => !kept.some((k) => k.toLowerCase() === x.toLowerCase()));
+      if (bad.length) die(`Category names are one word (letters, digits, . - _ /), not \"Personal\", at most 12: ${bad.join(", ")}`);
+      H.saveConfig({ categories: kept });
+    }
     else die(`Unknown config key ${key}`);
   } else die(`Unknown config command ${sub}`);
   console.log(`Saved ${H.file("config.json")}`);

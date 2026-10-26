@@ -84,7 +84,7 @@ def run():
         assert p.locator('#addTodo').is_hidden()
         p.keyboard.press('n'); p.wait_for_timeout(250)
         assert p.locator('#addTodo').is_visible() and p.evaluate('document.activeElement.id') == 'atTitle'
-        assert p.locator('#atChips label').count() == 6 and p.locator('#atAdd').is_disabled()
+        assert p.locator('#atChips label').count() == 11 and p.locator('#atAdd').is_disabled()
         p.keyboard.press('Escape'); p.wait_for_timeout(200); assert p.locator('#addTodo').is_hidden() and p.evaluate('document.activeElement.id') == 'addEntry'
         p.click('#addEntry'); p.locator('#atChips label', has_text='rocket-docs').click()
         assert 'rocket-docs' in p.locator('#atHint').inner_text()

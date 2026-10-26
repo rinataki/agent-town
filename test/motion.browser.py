@@ -160,7 +160,7 @@ def run():
         # Narrow viewport and zero-agent town still expose Personal in dropdown.
         page,state=setup();page.set_viewport_size(dict(width=390,height=844))
         page.evaluate('applyData({agents:[],todos:[],links:[],quests:{},demo:true})')
-        assert page.locator('#atChips input').count()==1
+        assert page.locator('#atChips input').count()==6 and page.locator('#atChips input:checked').get_attribute('value')==''  # Personal + 5 categories; Personal is the default
         fill_todo(page,'Mobile task');page.locator('#atAdd').click();page.wait_for_function('!addingTodo')
         assert page.locator('#taskReceipt').is_visible()
         assert page.evaluate('document.documentElement.scrollWidth<=innerWidth')
