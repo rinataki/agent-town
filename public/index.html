@@ -1928,8 +1928,8 @@ function setCity(k){if(!CITIES[k])k="sf";THEME=CITIES[k];GROUND=THEME.ground;sta
   if(THEME.boat)boat.y=(THEME.boat.y0+THEME.boat.y1)/2;cars.forEach((c,i)=>c.c=THEME.cars[i%THEME.cars.length]);
   citySel.value=k;
   updateSub();try{localStorage.setItem("agentTownCity",k);}catch(e){}}
-const CITY_EMOJI={sf:"🌉",ny:"🗽",la:"🌴",tokyo:"🗼"};
-citySel.innerHTML=Object.entries(CITIES).map(([k,c])=>`<option value="${k}" title="${esc(c.name||c.short)}">${esc(c.short)}</option>`).join("");
+const CITY_EMOJI={sf:"🌉",nyc:"🗽",la:"🌴",tokyo:"🗼"};
+citySel.innerHTML=Object.entries(CITIES).map(([k,c])=>`<option value="${k}" title="${esc(c.name||c.short)}">${CITY_EMOJI[k]||""} ${esc(c.short)}</option>`).join("");
 citySel.onchange=()=>{setCity(citySel.value);if(!DEMO)post("api/config",{city:citySel.value}).catch(()=>{});};
 
 let saved=null;try{saved=localStorage.getItem("agentTownCity");}catch(e){}
