@@ -1,4 +1,4 @@
-<!doctype html>
+<mcp-tool-result vendor="github"><!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <meta name="theme-color" content="#f7f5f1">
 <meta name="apple-mobile-web-app-title" content="Agent Town">
+<script>if(/[?&]widget\b/.test(location.search))document.documentElement.classList.add("widget");</script>
 <style>
 @font-face{font-family:Silkscreen;font-weight:400;font-display:swap;src:url(fonts/silkscreen-latin-400-normal.woff2) format("woff2")}
 @font-face{font-family:Silkscreen;font-weight:700;font-display:swap;src:url(fonts/silkscreen-latin-700-normal.woff2) format("woff2")}
@@ -224,6 +225,67 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
 .row.task-new .s{color:#2f9e44}
 @keyframes taskRowIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.row.task-new{animation:none}.activity-scan{animation:none;border-style:dashed}#loader{transition:none}}
+
+/* Floating widget (?widget): the Mac app shows this page in a small always-on-top
+   glass panel. The glass is native; this page draws only content on a clear background. */
+#widget{display:none}
+html.widget,html.widget body{background:transparent!important}
+html.widget body{display:block;overflow:hidden;user-select:none;-webkit-user-select:none}
+html.widget #stage,html.widget aside{display:none!important}
+html.widget #widget{display:block;position:fixed;inset:0;--wl:color-mix(in srgb,var(--ink) 10%,transparent);--wc:color-mix(in srgb,var(--panel) 42%,transparent)}
+#widget .wpill,#widget .wpanel{position:absolute;top:0;right:0}
+#widget[data-corner$="l"] .wpill,#widget[data-corner$="l"] .wpanel{right:auto;left:0}
+#widget[data-corner^="b"] .wpill,#widget[data-corner^="b"] .wpanel{top:auto;bottom:0}
+.wpill{height:40px;display:flex;align-items:center;gap:8px;padding:0 15px 0 6px;white-space:nowrap;font:600 12.5px system-ui;cursor:default;border-radius:99px;
+  transition:opacity 140ms cubic-bezier(.2,0,0,1) 60ms}
+.wpill.calm{padding-left:15px}
+.wpill .lbl b{color:#d6336c}
+.wpill .lbl.muted{color:var(--muted);font-weight:500}
+.wpill .stack{display:flex}.wpill .stack .wmini+.wmini{margin-left:-9px}
+.wmini{width:30px;height:30px;border-radius:50%;background:color-mix(in srgb,var(--panel) 70%,transparent);border:1.5px solid color-mix(in srgb,var(--panel) 90%,transparent);display:grid;place-items:end center;overflow:hidden;flex:none}
+.wmini svg{display:block;margin-bottom:-6px}
+.wmini.sm{width:24px;height:24px}.wmini.sm svg{width:24px;height:27px;margin-bottom:-4px}
+.wstrip{display:flex;height:6px;border-radius:99px;overflow:hidden;gap:2px;background:var(--wl)}
+.wstrip i{display:block;transition:flex-grow 240ms cubic-bezier(.2,0,0,1)}
+.wpill .wstrip{width:44px;height:5px;gap:1.5px}
+#widget[data-open="true"] .wpill{opacity:0;pointer-events:none;transition-delay:0ms;transition-duration:120ms}
+.wpanel{width:304px;padding:10px 10px 8px;opacity:0;pointer-events:none;transition:opacity 140ms cubic-bezier(.2,0,0,1)}
+#widget[data-open="true"] .wpanel{opacity:1;pointer-events:auto;transition:opacity 160ms cubic-bezier(.2,0,0,1) 60ms}
+.whead{display:flex;align-items:center;gap:8px;padding:2px 2px 8px 4px;cursor:default}
+.whead .ttl{font:700 10px Silkscreen,monospace}.whead .n{font-size:11.5px;color:var(--muted)}.whead .sp{flex:1}
+.wib{width:24px;height:24px;border-radius:7px;border:0;background:none;padding:0;color:var(--muted);display:grid;place-items:center;transition:background 120ms cubic-bezier(.2,0,0,1),color 120ms cubic-bezier(.2,0,0,1)}
+.wib:hover{background:var(--wl);color:var(--ink)}
+.wpanel .wstrip{margin:0 4px 6px}
+.wlegend{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:11px;color:var(--muted);margin:0 4px 9px}
+.wlegend span{display:flex;align-items:center;gap:4px}.wlegend b{color:var(--ink)}.wlegend i{width:6px;height:6px;border-radius:50%;display:block}
+.wneed{display:flex;align-items:center;gap:8px;border-radius:12px;padding:6px 8px;margin-bottom:8px;background:color-mix(in srgb,#d6336c 13%,transparent);border:1px solid color-mix(in srgb,#d6336c 30%,transparent)}
+.wneed .faces{display:flex}.wneed .faces .wmini+.wmini{margin-left:-7px}
+.wneed .tx{flex:1;min-width:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wneed .tx b{color:#d6336c}
+.wneed button{font:600 11px system-ui;border:0;border-radius:7px;padding:4px 9px;background:#d6336c;color:#fff;transition:transform 120ms cubic-bezier(.2,0,0,1)}
+.wneed button:hover{background:#d6336c}.wneed button:active{transform:scale(.96)}
+.whoods{display:flex;flex-direction:column;gap:6px;max-height:340px;overflow:auto;scrollbar-width:none}
+.whoods::-webkit-scrollbar{display:none}
+.whood{position:relative;border-radius:12px;background:var(--wc);border:1px solid var(--wl);padding:6px 8px 6px 12px;overflow:hidden}
+.whood:before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c)}
+.whood .hh{display:flex;align-items:center;gap:6px;font:650 12px system-ui;margin-bottom:3px;min-width:0}
+.whood .hh .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.whood .hh .sp{flex:1}.whood .hh .n{font:500 11px system-ui;color:var(--muted)}
+.whood .badge{font-size:10px;padding:0 6px;background:color-mix(in srgb,#d6336c 13%,transparent);border-color:color-mix(in srgb,#d6336c 30%,transparent)}
+.whood .crowd{padding:0;gap:2px}
+.wfoot{display:flex;align-items:center;padding:8px 4px 0;font-size:10.5px;color:var(--muted)}.wfoot .sp{flex:1}
+.wfoot button{border:0;background:none;color:var(--ink);font:600 11px system-ui;padding:2px 5px;border-radius:6px}
+.wfoot button:hover{background:var(--wl)}
+.wfoot kbd{font:600 9.5px system-ui;border:1px solid currentColor;border-radius:4px;padding:0 4px;margin-right:5px}
+#widget .face.drop,#widget .wmini.drop{animation:wdrop 320ms cubic-bezier(.34,1.4,.64,1) both}
+@keyframes wdrop{from{transform:translateY(-10px) scale(.6);opacity:0}to{transform:none;opacity:1}}
+.wping{position:absolute;inset:0;border-radius:20px;pointer-events:none;opacity:0}
+.wping.go{animation:wping 700ms cubic-bezier(.2,0,0,1) 1}
+@keyframes wping{0%{opacity:1;box-shadow:inset 0 0 0 2px rgba(214,51,108,.75)}100%{opacity:0;box-shadow:inset 0 0 0 8px rgba(214,51,108,0)}}
+@media (prefers-reduced-motion:reduce){
+  #widget .face.drop,#widget .wmini.drop{animation:wfade 120ms linear both}
+  .wping.go{animation:wfade 600ms linear reverse 1}
+  .wstrip i{transition:none}}
+@keyframes wfade{from{opacity:0}to{opacity:1}}
 </style>
 </head>
 <body>
@@ -277,12 +339,15 @@ button.mini{border:1px solid var(--line);border-radius:6px;padding:0 6px;font-si
   <div id="closed"><div><div class="px" style="font-size:14px">TOWN CLOSED</div><p>Your tabs, todos and settings are saved in <code>~/.agent-town</code>.</p><p>Open it again any time with <code>agent-town</code>.</p><p class="hint">You can close this browser tab.</p></div></div>
   <div id="privacy">🔒 Everything stays on your machine</div>
 </div>
+<div id="widget" data-open="false" data-corner="tr" aria-label="Agent Town citizens"></div>
 <aside>
   <div id="list"></div>
   <div id="ver" class="hint" style="margin-top:24px"></div>
 </aside>
 <script>
 // Citizens arrive from /data.json, which the page polls (see poll() below).
+// ?widget: the Mac app's floating glass widget. Same data and faces, no canvas.
+const WIDGET=document.documentElement.classList.contains("widget");
 
 // ---------- world constants ----------
 const N=29, BANDS=[0,9,18,27], NX=[1,10,19,28], TW=48, TH=24, ZU=12;
@@ -717,7 +782,7 @@ let pollRevision=0;
 async function poll(force){if(document.hidden&&loaded&&force!==true)return;
   const revision=++pollRevision;
   try{const r=await fetch("data.json",{cache:"no-store"});if(!r.ok)throw new Error(r.status);const d=await r.json();if(revision!==pollRevision)return;applyData(d);offline=false;}
-  catch(e){if(revision!==pollRevision)return;offline=true;}updateSub();}
+  catch(e){if(revision!==pollRevision)return;offline=true;if(WIDGET)renderWidget();}updateSub();}
 function updateSub(){const n=agents.length;let s=LOAD?STEP_TEXT(LOAD):loaded?`${n} worktree${n===1?"":"s"} living in ${THEME.name}`:"Waking up the town…";
   if(!LOAD&&STALE)s+=" · updating…";else if(!LOAD&&PRS_PENDING)s+=" · checking pull requests…";
   if(loaded&&!n&&!LOAD)s="No worktrees found yet";if(DEMO)s+=" · demo data";if(offline)s+=closing?" · closed":" · town is closed. Run agent-town to open it";
@@ -1194,7 +1259,7 @@ function updPops(){for(let i=POPS.length-1;i>=0;i--){const a=POPS[i];if(T>=a.pop
 // Citizens appear in their neighborhoods at random moments, already strolling.
 function revealCitizens(){for(const a of agents)if(a.hidden&&!a.popAt){a.popAt=T+Math.random()*1.8;POPS.push(a);}}
 function lsize(){const r=LDR.getBoundingClientRect(),D=Math.min(2,devicePixelRatio||1);LW=r.width;LH=r.height;lcv.width=LW*D;lcv.height=LH*D;lctx.setTransform(D,0,0,D,0,0);}
-function startLoader(){if(LV.on)return;LV.on=true;LDR.style.display="block";LDR.style.opacity=1;lsize();LV.last=performance.now();requestAnimationFrame(lframe);}
+function startLoader(){if(LV.on||WIDGET)return;LV.on=true;LDR.style.display="block";LDR.style.opacity=1;lsize();LV.last=performance.now();requestAnimationFrame(lframe);}
 function finishLoader(){if(!LV.on)return;LV.on=false;LDR.style.opacity=0;setTimeout(()=>{if(!LV.on)LDR.style.display="none";},500);revealCitizens();}
 function loaderProgress(p){LV.step=p.step||LV.step;(Array.isArray(p.repos)?p.repos:[]).forEach((r,i)=>{let s=LV.stops[i];
   if(!s)s=LV.stops[i]={name:r.name,n:null,visited:false,lit:0,h:52+hr(i,7)*46,col:LCOL[i%LCOL.length]};if(r.n!=null)s.n=r.n;});}
@@ -1458,7 +1523,7 @@ function applyExtras(d,first){if(d.config&&Array.isArray(d.config.categories))CA
 // The server checks once a day (git clones ask GitHub, npm installs ask npm)
 // and tells us here. Update installs it and restarts the town in place.
 let UPD=null,VERSION=null,updBusy=false;
-function renderUpdate(d){UPD=d.update||null;const el=document.getElementById("upd");
+function renderUpdate(d){if(WIDGET)return;UPD=d.update||null;const el=document.getElementById("upd");
   if(d.version&&d.version!==VERSION){VERSION=d.version;let seen=null;try{seen=localStorage.getItem("agentTownVersion");localStorage.setItem("agentTownVersion",VERSION);}catch(e){}
     if(seen&&seen!==VERSION)setTimeout(()=>toast(`Agent Town updated to ${VERSION} ✓`,3500),800);}
   const ver=document.getElementById("ver");ver.innerHTML=`Agent Town ${esc(VERSION||"")}${UPD?` · <a id="chkUpd">Check for updates</a>`:""}`;const ck=document.getElementById("chkUpd");if(ck)ck.onclick=checkUpdates;
@@ -1543,7 +1608,7 @@ function buildPanel(){const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);const
     h+=hoodCard(gardenKey(g),g,c,g==="Personal"?youIcon(c):sproutIcon(c),[],mine,go?`data-site="${esc(go.id)}"`:"",{open:"GROWING",done:"DONE THIS WEEK · GRASS STAYS",none:n?"All done here":"Nothing growing yet",wins:n});}
   if(OVERFLOW)h+=`<p class="hint">${OVERFLOW} more todo${OVERFLOW===1?"":"s"} waiting for an empty lot.</p>`;
   h+=`<div class="links">${linksHtml()}</div>`;
-  const L=document.getElementById("list");L.innerHTML=h;
+  const L=document.getElementById("list");L.innerHTML=h;if(WIDGET)renderWidget();
   L.onclick=e=>{const f=e.target.closest("[data-fold]");if(f){const k=f.dataset.fold,card=f.closest(".hood"),on=!HOOD_FOLD.has(k);on?HOOD_FOLD.add(k):HOOD_FOLD.delete(k);card.classList.toggle("folded",on);f.setAttribute("aria-expanded",String(!on));
       try{localStorage.setItem("agentTownFolded",JSON.stringify([...HOOD_FOLD]));}catch(x){}return;}
     if(e.target.closest("[data-need]")){const a=agents.find(x=>x.st==="waiting");if(a)select(a,true);return;}
@@ -1556,6 +1621,73 @@ function flashHood(todo){const st=siteById.get(todo.id),key=st?(st.personal?gard
   const card=document.querySelector(`.hood[data-hood="${key}"]`);if(!card)return;
   card.scrollIntoView({block:"nearest",behavior:motionPreference.matches?"auto":"smooth"});
   card.classList.add("flash");setTimeout(()=>card.classList.remove("flash"),600);}
+// ---------- floating widget (?widget, Mac app) ----------
+// A small always-on-top glass panel that floats over every app. Collapsed it's a
+// pill that only says who needs you; expanded it's the right panel, condensed:
+// status strip, needs-you row and neighborhood cards with faces. The Mac app
+// owns the window, the glass, dragging and corner snapping; this page tells it
+// how big to be ({widget:"size"}) and what was clicked ({widget:"open"}).
+const WBR=(()=>{try{return window.webkit.messageHandlers.agentTown;}catch(e){return null;}})();
+const wPost=m=>{try{if(WBR)WBR.postMessage(m);}catch(e){}};
+const W_ORDER=["waiting","working","review","shipped","idle","snoozing"];
+let wOpen=false,wNeedSeen=null,wLastSize="",wLastNeed=-1,wDown=null;
+try{wOpen=localStorage.getItem("agentTownWidgetOpen")==="1";}catch(e){}
+const wStrip=c=>`<span class="wstrip" aria-hidden="true">${W_ORDER.map(s=>`<i style="flex-grow:${c[s]||0};background:${STAT[s].color}"></i>`).join("")}</span>`;
+const wMini=(a,cls="")=>`<span class="wmini${cls}" aria-hidden="true">${faceSvg(a)}</span>`;
+function renderWidget(){const el=document.getElementById("widget");if(!el)return;
+  const c={};agents.forEach(a=>c[a.st]=(c[a.st]||0)+1);
+  const need=agents.filter(a=>a.st==="waiting"),fresh=new Set(wNeedSeen?need.filter(a=>!wNeedSeen.has(a.id)).map(a=>a.id):[]);
+  const ready=loaded&&!LOAD,n=agents.length,nd=need.length,needTx=`${nd} need${nd===1?"s":""} you`;
+  let pill;
+  if(offline)pill=`<span class="lbl muted">Town is asleep</span>`;
+  else if(!ready)pill=`<span class="lbl muted">Waking up the town…</span>`;
+  else if(nd)pill=`<span class="stack">${need.slice(0,3).map(a=>wMini(a,fresh.has(a.id)?" drop":"")).join("")}</span><span class="lbl"><b>${needTx}</b></span>${wStrip(c)}`;
+  else pill=`<span class="lbl">${n} citizen${n===1?"":"s"}</span>${n?wStrip(c):""}`;
+  const pillLabel=offline?"Agent Town is closed":!ready?"Agent Town is starting":nd?`${needTx}. Show citizens`:`${n} citizens, nobody needs you. Show citizens`;
+  const keys=SLOTS.filter(k=>DIST[k].name&&agents.some(a=>a.d===k)),needIn=k=>agents.filter(a=>a.d===k&&a.st==="waiting").length;
+  keys.sort((p,q)=>needIn(q)-needIn(p)||agents.filter(a=>a.d===q).length-agents.filter(a=>a.d===p).length);
+  const hoods=keys.map(k=>{const D=DIST[k],ppl=agents.filter(a=>a.d===k).sort((p,q)=>STAT[p.st].order-STAT[q.st].order||Date.parse(q.last)-Date.parse(p.last)),m=needIn(k);
+    return `<section class="whood" style="--c:${D.color}"><div class="hh">${bldIcon(D.color)}<span class="nm">${esc(D.name)}</span>${m?`<span class="badge">${m} needs you</span>`:""}<span class="sp"></span><span class="n">${ppl.length}</span></div>
+      <div class="crowd">${ppl.slice(0,20).map(a=>faceHtml(a).replace('class="face','class="face'+(fresh.has(a.id)?" drop":""))).join("")}${ppl.length>20?`<span class="more">+${ppl.length-20}</span>`:""}</div></section>`;}).join("");
+  el.innerHTML=`<div class="wpill${nd?"":" calm"}" role="button" tabindex="0" aria-expanded="${wOpen}" aria-label="${esc(pillLabel)}">${pill}</div>
+    <div class="wpanel" role="group" aria-label="Agent Town citizens">
+      <div class="whead"><span class="ttl">AGENT TOWN</span><span class="n">${ready?`${n} citizen${n===1?"":"s"}`:""}</span><span class="sp"></span>
+        <button class="wib" data-w="collapse" aria-label="Collapse" title="Collapse"><svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></div>
+      ${n?wStrip(c):""}
+      ${n?`<div class="wlegend">${W_ORDER.filter(s=>c[s]).map(s=>`<span><i style="background:${STAT[s].color}"></i><b>${c[s]}</b> ${STAT[s].label.toLowerCase().replace("pr open","PR open")}</span>`).join("")}</div>`:""}
+      ${nd?`<div class="wneed"><span class="faces">${need.slice(0,3).map(a=>wMini(a," sm")).join("")}</span><span class="tx"><b>${needTx}</b> · ${esc([...new Set(need.map(a=>a.repo))].join(", "))}</span><button data-w="need">Show</button></div>`:""}
+      <div class="whoods">${hoods||`<p class="hint" style="margin:4px">${ready?"No citizens yet.":"Your citizens are on their way."}</p>`}</div>
+      <div class="wfoot"><span class="sp"></span><button data-w="app">Open town ↗</button></div>
+    </div><span class="wping"></span>`;
+  el.dataset.open=String(wOpen);
+  if(fresh.size){const p=el.querySelector(".wping");void p.offsetWidth;p.classList.add("go");}
+  if(ready)wNeedSeen=new Set(need.map(a=>a.id));
+  if(nd!==wLastNeed){wLastNeed=nd;wPost({widget:"need",n:nd});}
+  wSync();}
+// Tell the app how big the window should be (only when it changes).
+function wSync(){const el=document.getElementById("widget");if(!el)return;
+  const box=el.querySelector(wOpen?".wpanel":".wpill");if(!box)return;
+  const w=Math.ceil(box.offsetWidth),h=Math.ceil(box.offsetHeight),k=w+"x"+h+(wOpen?"o":"c");
+  if(k!==wLastSize){wLastSize=k;wPost({widget:"size",w,h,open:wOpen});}}
+function wSetOpen(on){wOpen=on;try{localStorage.setItem("agentTownWidgetOpen",on?"1":"0");}catch(e){}
+  const el=document.getElementById("widget");el.dataset.open=String(on);const p=el.querySelector(".wpill");if(p)p.setAttribute("aria-expanded",String(on));wSync();}
+function wOpenApp(id){if(WBR)wPost({widget:"open",id:id||null});else location.href="./";}
+// The app calls these: which screen corner the panel sits in, and "focus this citizen".
+window.agentTownWidgetCorner=c=>{const el=document.getElementById("widget");if(el&&/^[tb][lr]$/.test(c))el.dataset.corner=c;return true;};
+window.agentTownFocus=id=>{const a=byId.get(id);if(!a)return false;select(a,true);return true;};
+if(WIDGET){const el=document.getElementById("widget");
+  // Press on the pill or header and move 4px: the app takes over and drags the window.
+  el.addEventListener("pointerdown",e=>{if(e.button!==0||e.target.closest("button")||!e.target.closest(".wpill,.whead"))return;wDown={x:e.screenX,y:e.screenY,drag:false};});
+  el.addEventListener("pointermove",e=>{if(!wDown||wDown.drag)return;if(Math.hypot(e.screenX-wDown.x,e.screenY-wDown.y)>4){wDown.drag=true;wPost({widget:"drag"});}});
+  addEventListener("pointerup",()=>{if(wDown&&wDown.drag)wPost({widget:"dragEnd"});setTimeout(()=>{wDown=null;},0);});
+  el.addEventListener("click",e=>{if(wDown&&wDown.drag)return;
+    if(e.target.closest(".wpill")){if(!wOpen)wSetOpen(true);return;}
+    const b=e.target.closest("[data-w]");if(b){const w=b.dataset.w;
+      if(w==="collapse")wSetOpen(false);
+      else if(w==="need"){const a=agents.find(x=>x.st==="waiting");wOpenApp(a&&a.id);}
+      else if(w==="app")wOpenApp(null);return;}
+    const f=e.target.closest(".face[data-id]");if(f)wOpenApp(f.dataset.id);});
+  el.addEventListener("keydown",e=>{if(e.target.closest(".wpill")&&(e.key==="Enter"||e.key===" ")){e.preventDefault();wSetOpen(true);}else if(e.key==="Escape"&&wOpen)wSetOpen(false);});}
 // ---------- jump search (⌘K) ----------
 const jump=document.getElementById("jump"),jumpList=document.getElementById("jumpList");let jumpHits=[],jumpIdx=0;
 function jumpSearch(){const q=jump.value.trim().toLowerCase();jumpHits=[];
@@ -2013,7 +2145,8 @@ let saved=null;try{saved=localStorage.getItem("agentTownCity");}catch(e){}
 resize();fit();setCity(saved||"sf");buildPanel();renderQuests();
 poll();setInterval(poll,15000);
 try{const es=new EventSource("events");es.onmessage=e=>{if(e.data&&e.data[0]==="{"){try{const m=JSON.parse(e.data);if(m.progress){if(LOAD)LOAD=m.progress;if(LV.on)loaderProgress(m.progress);updateSub();}}catch(x){}return;}poll(true);};}catch(e){}document.addEventListener("visibilitychange",()=>{if(!document.hidden)poll();});
-requestAnimationFrame(frame);
+if(!WIDGET)requestAnimationFrame(frame);
 </script>
 </body>
 </html>
+</mcp-tool-result>
