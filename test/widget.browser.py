@@ -17,6 +17,7 @@ agents = []
 for r, bs in REPOS.items():
     for b in bs:
         agents.append(dict(id=f"{r}/{b}", repo=r, title=b, branch=b, status=ST[len(agents)], last="2026-10-25T21:00:00Z", path=f"~/code/{r}"))
+agents[2]['pr'] = 412; agents[2]['prState'] = 'OPEN'
 DATA = dict(demo=False, agents=agents, links=[], quests={k: True for k in ["grow", "tabs", "ground", "wake", "phone", "routine"]}, todos=[])
 # The Mac app's WKScriptMessageHandler, faked: every message lands in window.__msgs.
 BRIDGE = 'window.EventSource=class{};window.__msgs=[];window.webkit={messageHandlers:{agentTown:{postMessage:m=>window.__msgs.push(m)}}};'
@@ -68,6 +69,29 @@ def run():
         assert msgs(p, 'open')[-1]['id'] == 'kite-mobile/fix/string-tangle'
         p.click('[data-w="need"]'); assert msgs(p, 'open')[-1]['id'] == 'pixel-bakery/fix/croissant-overflow'
         p.click('[data-w="app"]'); assert msgs(p, 'open')[-1]['id'] is None
+        # Unfold a neighborhood: one row per citizen with branch, status, PR and time; needs-you first.
+        assert p.locator('.wrow').count() == 0
+        p.click('.whood[data-k] .hh >> nth=0'); p.wait_for_timeout(250)
+        first = p.locator('.whood').first
+        assert first.get_attribute('class').endswith('open') and first.locator('.hh').get_attribute('aria-expanded') == 'true'
+        assert first.locator('.wrow').count() == 5 and first.locator('.face').count() == 0
+        rows = first.locator('.wrow').all_inner_texts()
+        assert any(r.startswith('fix/croissant-overflow') and 'Needs you' in r for r in rows), rows
+        assert any('PR #412' in r for r in rows) and all('ago' in r for r in rows), rows
+        assert rows.index(next(r for r in rows if 'Idle' in r)) > rows.index(next(r for r in rows if 'Needs you' in r))  # busiest first, like the panel
+        # Other neighborhoods stay folded; a row opens the town on that citizen.
+        assert p.locator('.whood.open').count() == 1 and p.locator('.wrow').count() == 5
+        p.locator('.wrow[data-id="pixel-bakery/chore/bump-oven-deps"]').click()
+        assert msgs(p, 'open')[-1]['id'] == 'pixel-bakery/chore/bump-oven-deps'
+        if SHOTS: p.screenshot(path=f'{SHOTS}/panel-expanded.png', omit_background=True, clip=dict(x=360 - 304, y=0, width=304, height=msgs(p, 'size')[-1]['h']))
+        # It stays unfolded after a refresh of the data, and after a reload.
+        p.evaluate('poll(true)'); p.wait_for_timeout(150); assert p.locator('.wrow').count() == 5
+        assert json.loads(p.evaluate('localStorage.getItem("agentTownWidgetExp")')) == ['d0']
+        p.reload(); p.wait_for_function('loaded&&agents.length===13'); p.wait_for_timeout(300)
+        assert p.locator('.whood.open').count() == 1 and p.locator('.wrow').count() == 5
+        # Fold it back.
+        p.click('.whood.open .hh'); p.wait_for_timeout(250)
+        assert p.locator('.whood.open').count() == 0 and p.locator('.wrow').count() == 0 and p.locator('#widget .face[data-id]').count() == 13
         # The open state survives reloads (the app reloads the widget after updates).
         assert p.evaluate('localStorage.getItem("agentTownWidgetOpen")') == '1'
         # Corners: the app says where the panel sits; content anchors to that corner.
@@ -78,6 +102,10 @@ def run():
         box = p.locator('.whead .ttl').bounding_box(); x, y = box['x'] + 5, box['y'] + 5
         p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 2, y); assert not msgs(p, 'drag')
         p.mouse.move(x + 30, y + 20); p.mouse.up(); assert len(msgs(p, 'drag')) == 1 and len(msgs(p, 'dragEnd')) == 1
+        # Dragging a neighborhood header also moves the panel, and doesn't unfold it.
+        box = p.locator('.whood .nm').first.bounding_box(); x, y = box['x'] + 5, box['y'] + 5
+        p.mouse.move(x, y); p.mouse.down(); p.mouse.move(x + 30, y + 20); p.mouse.up(); p.wait_for_timeout(100)
+        assert len(msgs(p, 'drag')) == 2 and p.locator('.whood.open').count() == 0
         # Collapse; Esc also collapses.
         p.click('[data-w="collapse"]'); p.wait_for_timeout(250); assert msgs(p, 'size')[-1]['open'] is False
         p.click('.wpill'); p.keyboard.press('Escape'); assert p.locator('#widget').get_attribute('data-open') == 'false'
@@ -119,9 +147,14 @@ def run():
         assert not p.evaluate('WIDGET') and p.locator('#widget').is_hidden() and p.locator('#stage').is_visible() and p.evaluate('T') > 0
         assert p.evaluate('agentTownFocus("kite-mobile/fix/string-tangle")') and p.evaluate('sel&&sel.id==="kite-mobile/fix/string-tangle"')
         assert p.evaluate('agentTownFocus("missing")') is False
+        # The canvas follows the town area even when the window itself doesn't resize
+        # (the side panel appearing late, WebKit laying out after first paint).
+        assert p.evaluate('document.getElementById("c").width') == p.evaluate('stage.clientWidth*DPR')
+        p.evaluate('document.querySelector("aside").style.display="none"'); p.wait_for_timeout(200)
+        assert p.evaluate('stage.clientWidth') == 1280 and p.evaluate('document.getElementById("c").width') == p.evaluate('1280*DPR')
         p.close(); b.close()
         assert not errors, errors
-        print('PASS: widget mode hides the town, no frame loop, pill/needs, expand/collapse sizes, faces open the app, corners, drag handoff, arrivals, calm/asleep, dark, reduced motion, browser fallback, main page unchanged; no page errors')
+        print('PASS: widget mode hides the town, no frame loop, pill/needs, expand/collapse sizes, faces open the app, unfold a neighborhood into rows (branch/status/PR/time, busiest first, persists, drag still works), corners, drag handoff, arrivals, calm/asleep, dark, reduced motion, browser fallback, main page unchanged and canvas tracks the town area; no page errors')
 
 
 if __name__ == '__main__': run()
